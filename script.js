@@ -1123,3 +1123,201 @@ class BalanceBeam {
  * 10. ResourceManager
  * Manages Energy, Floral Ink, Crystal Stability, Contamination Resistance & pickups
  * ============================================================================ */
+class ResourceManager {
+  constructor(cfg = {}) {
+    this.energy = cfg.energy ?? 100;
+    this.ink = cfg.ink ?? 100;
+    this.crystalStability = 100;
+    this.contaminationResist = cfg.resist ?? 100;
+    this.pickups = []; // { x, y, type, amount, label, collected }
+    this.spawnTimer = 10;
+    this.enablePickups = cfg.enablePickups ?? false;
+  }
+
+  consumeMovement(dt) {
+    this.energy = clamp(this.energy - 0.8 * dt, 0, 100);
+  }
+
+  consumeAdjustment() {
+    this.energy = clamp(this.energy - 1.4, 0, 100);
+  }
+
+  consumeTrace(contamination) {
+    const inkCost = 4.2 * (1 + contamination * 0.75);
+    const energyCost = 2.0;
+    this.ink = clamp(this.ink - inkCost, 0, 100);
+    this.energy = clamp(this.energy - energyCost, 0, 100);
+  }
+
+  update(dt, sporeIntensity, avgCrystalStability, isTracingContaminated) {
+    // Passive gentle solar recharge when energy is low and air is calm
+    if (sporeIntensity < 0.35) {
+      this.energy = clamp(this.energy + 1.4 * dt, 0, 100);
+    }
+
+    this.crystalStability = clamp(avgCrystalStability, 0, 100);
+
+    if (sporeIntensity > 0.45) {
+      const drain = (sporeIntensity - 0.35) * (isTracingContaminated ? 4.5 : 1.5);
+      this.contaminationResist = clamp(this.contaminationResist - drain * dt, 0, 100);
+    } else {
+      this.contaminationResist = clamp(this.contaminationResist + 1.8 * dt, 0, 100);
+    }
+
+    if (this.enablePickups) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.pickups.filter((p) => !p.collected).length < 2) {
+        this._spawnPickup();
+        this.spawnTimer = 14;
+      }
+    }
+  }
+
+  _spawnPickup() {
+    const types = [
+      { type: "ink", label: "Floral Ink Vial", color: "#f27da4", amount: 28 },
+      { type: "energy", label: "Solar Dew Cell", color: "#ffda7d", amount: 30 },
+      { type: "resist", label: "Botanical Filter", color: "#b597e8", amount: 32 }
+    ];
+    const pick = types[Math.floor(Math.random() * types.length)];
+    this.pickups.push({
+      ...pick,
+      x: 560 + Math.random() * 180,
+      y: 558,
+      bobPhase: Math.random() * 6,
+      collected: false
+    });
+  }
+
+  collectAt(lx, ly) {
+    for (const p of this.pickups) {
+      if (!p.collected && Math.hypot(lx - p.x, ly - p.y) <= 24) {
+        this._applyPickup(p);
+        return p;
+      }
+    }
+    return null;
+  }
+
+  collectFirstAvailable() {
+    const p = this.pickups.find((item) => !item.collected);
+    if (p) {
+      this._applyPickup(p);
+      return p;
+    }
+    return null;
+  }
+
+  _applyPickup(p) {
+    p.collected = true;
+    if (p.type === "ink") this.ink = clamp(this.ink + p.amount, 0, 100);
+    if (p.type === "energy") this.energy = clamp(this.energy + p.amount, 0, 100);
+    if (p.type === "resist") this.contaminationResist = clamp(this.contaminationResist + p.amount, 0, 100);
+  }
+
+  drawPickups(ctx, time) {
+    for (const p of this.pickups) {
+      if (p.collected) continue;
+      const py = p.y + Math.sin(time * 3 + p.bobPhase) * 4;
+      ctx.save();
+      ctx.translate(p.x, py);
+
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+      g.addColorStop(0, p.color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glass ampoule bottle
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = "#f6f0e1";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-8, -11, 16, 22, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.fillStyle = "#f6f0e1";
+      ctx.textAlign = "center";
+      ctx.fillText(`+ ${p.label}`, 0, -17);
+      ctx.restore();
+    }
+  }
+}
+
+/* ============================================================================
+ * 11. SporeSystem
+ * Animated floating spore clouds, periodic contamination waves & warnings
+ * ============================================================================ */
+class SporeSystem {
+  constructor(cfg = {}) {
+    this.enabled = cfg.enabled ?? false;
+    this.baseIntensity = cfg.baseIntensity ?? 0;
+    this.waveAmplitude = cfg.waveAmplitude ?? 0;
+    this.waveSpeed = cfg.waveSpeed ?? 0.35;
+    this.time = 0;
+    this.intensity = 0; // 0 .. 1
+    this.spores = [];
+
+    for (let i = 0; i < 45; i++) {
+      this.spores.push({
+        x: Math.random() * LOGICAL_WIDTH,
+        y: Math.random() * LOGICAL_HEIGHT,
+        r: 2 + Math.random() * 3.5,
+        speedX: 25 + Math.random() * 45,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (!this.enabled) {
+      this.intensity = 0;
+    } else {
+      const wave = Math.sin(this.time * this.waveSpeed) * 0.5 + 0.5;
+      this.intensity = clamp(this.baseIntensity + this.waveAmplitude * wave, 0.05, 1.0);
+    }
+
+    const drift = 24 + this.intensity * 90;
+    for (const s of this.spores) {
+      s.x += (s.speedX + drift) * dt;
+      s.y += Math.sin(this.time * 1.5 + s.phase) * 22 * dt;
+      if (s.x > LOGICAL_WIDTH + 30) {
+        s.x = -20;
+        s.y = 60 + Math.random() * (LOGICAL_HEIGHT - 160);
+      }
+    }
+  }
+
+  getWarningState() {
+    if (!this.enabled) return "CLEAR AIR";
+    if (this.intensity >= 0.62) return "HIGH CONTAMINATION";
+    if (this.intensity >= 0.42) return "SPORE WARNING";
+    return "SAFE AIRFLOW";
+  }
+
+  draw(ctx) {
+    if (!this.enabled && this.baseIntensity === 0) return;
+    ctx.save();
+    const alphaScale = 0.25 + this.intensity * 0.75;
+    for (const s of this.spores) {
+      ctx.fillStyle =
+        this.intensity > 0.5
+          ? `rgba(181, 151, 232, ${0.55 * alphaScale})`
+          : `rgba(255, 224, 130, ${0.35 * alphaScale})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+ * 12. LevelManager
+ * Defines all 10 unique botanical conservatory levels & saves progress
+ * ============================================================================ */
