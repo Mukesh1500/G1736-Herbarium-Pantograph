@@ -968,3 +968,158 @@ class DrawingWall {
  * 8. CrystalPayload & 9. BalanceBeam
  * Real 1D gravity/tilt/friction crystal physics on a tilting mahogany beam
  * ============================================================================ */
+class CrystalPayload {
+  constructor() {
+    this.pos = 0; // -105 .. +105 px along beam
+    this.vel = 0;
+    this.shattered = false;
+  }
+
+  reset() {
+    this.pos = 0;
+    this.vel = 0;
+    this.shattered = false;
+  }
+}
+
+class BalanceBeam {
+  constructor(config) {
+    this.id = config.id;
+    this.x = config.x;
+    this.y = config.y;
+    this.halfLength = 104;
+    this.angle = 0; // radians
+    this.maxAngle = 0.42;
+    this.sensitivity = config.sensitivity ?? 0.5; // environmental tilt strength
+    this.stableMode = config.stableMode ?? false;
+    this.crystal = new CrystalPayload();
+    this.driftPhase = Math.random() * Math.PI * 2;
+  }
+
+  tilt(deltaRad) {
+    if (this.stableMode) return;
+    this.angle = clamp(this.angle + deltaRad, -this.maxAngle, this.maxAngle);
+  }
+
+  stabilizePulse() {
+    this.angle *= 0.25;
+    this.crystal.vel *= 0.35;
+    this.crystal.pos *= 0.68;
+  }
+
+  update(dt, isActiveStation, sporeIntensity) {
+    if (this.stableMode || this.crystal.shattered) return;
+
+    this.driftPhase += dt * (1.2 + this.sensitivity * 0.9);
+    const activeFactor = isActiveStation ? 1.0 : 0.26;
+    const sporeTorque = Math.sin(this.driftPhase * 1.6) * sporeIntensity * 0.12;
+    const envTorque =
+      (Math.sin(this.driftPhase) * 0.085 + Math.cos(this.driftPhase * 0.6) * 0.04) *
+      this.sensitivity *
+      activeFactor;
+
+    this.angle = clamp(this.angle + (envTorque + sporeTorque) * dt, -this.maxAngle, this.maxAngle);
+
+    // Crystal sliding physics along beam
+    const gravity = 285 * Math.sin(this.angle);
+    this.crystal.vel += gravity * dt;
+    this.crystal.vel *= Math.pow(0.28, dt); // realistic friction/damping
+    this.crystal.pos += this.crystal.vel * dt;
+
+    if (Math.abs(this.crystal.pos) >= this.halfLength) {
+      this.crystal.shattered = true;
+    }
+  }
+
+  isWarning() {
+    return Math.abs(this.crystal.pos) > 64;
+  }
+
+  getStabilityPct() {
+    return clamp(Math.round((1 - Math.abs(this.crystal.pos) / this.halfLength) * 100), 0, 100);
+  }
+
+  containsHandle(lx, ly) {
+    return Math.abs(lx - this.x) <= this.halfLength + 18 && Math.abs(ly - this.y) <= 44;
+  }
+
+  draw(ctx, isSelected) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Brass fulcrum pedestal
+    ctx.fillStyle = "#5c3d28";
+    ctx.strokeStyle = "#d49e3a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-22, 34);
+    ctx.lineTo(22, 34);
+    ctx.lineTo(6, 2);
+    ctx.lineTo(-6, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tilting beam
+    ctx.rotate(this.angle);
+
+    // Central emerald safe zone bracket
+    ctx.fillStyle = "rgba(76, 201, 131, 0.24)";
+    ctx.fillRect(-38, -9, 76, 14);
+
+    // Mahogany beam bar
+    ctx.fillStyle = "#7a4e30";
+    ctx.strokeStyle = isSelected ? "#ffda7d" : "#cfa146";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-this.halfLength, -5, this.halfLength * 2, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // End stops & warning markers
+    ctx.fillStyle = this.isWarning() ? "#ff6262" : "#d49e3a";
+    ctx.fillRect(-this.halfLength, -12, 5, 16);
+    ctx.fillRect(this.halfLength - 5, -12, 5, 16);
+
+    // Fragile Azure Crystal Payload
+    if (!this.crystal.shattered) {
+      const cx = this.crystal.pos;
+      const cy = -18;
+
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+      glow.addColorStop(0, this.isWarning() ? "rgba(255, 98, 98, 0.65)" : "rgba(104, 225, 253, 0.55)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = this.isWarning() ? "#ff8899" : "#68e1fd";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 16);
+      ctx.lineTo(cx + 11, cy - 2);
+      ctx.lineTo(cx + 7, cy + 13);
+      ctx.lineTo(cx - 7, cy + 13);
+      ctx.lineTo(cx - 11, cy - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Label
+    ctx.save();
+    ctx.font = "700 10px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = this.isWarning() ? "#ff8080" : "#e6dec6";
+    ctx.fillText(`${this.id} (${radToDeg(this.angle).toFixed(1)}°)`, this.x, this.y + 48);
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+ * 10. ResourceManager
+ * Manages Energy, Floral Ink, Crystal Stability, Contamination Resistance & pickups
+ * ============================================================================ */
