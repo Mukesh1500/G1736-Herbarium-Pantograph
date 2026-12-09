@@ -1634,3 +1634,179 @@ class LevelManager {
  * 13. HUDManager
  * Updates Top, Left, Right, and Bottom botanical HUD readouts & buttons
  * ============================================================================ */
+class HUDManager {
+  constructor(game) {
+    this.game = game;
+    this.elOverlay = document.getElementById("hud-overlay");
+    this.elTitle = document.getElementById("hud-level-title");
+    this.elDiff = document.getElementById("hud-diff-badge");
+    this.elScore = document.getElementById("hud-score-val");
+    this.elGuide = document.getElementById("hud-guide-banner");
+    this.elGuideText = document.getElementById("hud-guide-text");
+
+    this.elBpSelector = document.getElementById("hud-bp-selector");
+    this.elSpecies = document.getElementById("hud-bp-species");
+    this.elRefPt = document.getElementById("hud-ref-point");
+    this.elBpPct = document.getElementById("hud-bp-pct");
+    this.elPantoStatus = document.getElementById("hud-panto-status");
+
+    this.elEnergyVal = document.getElementById("res-energy-val");
+    this.elEnergyBar = document.getElementById("res-energy-bar");
+    this.elInkVal = document.getElementById("res-ink-val");
+    this.elInkBar = document.getElementById("res-ink-bar");
+    this.elCrystalVal = document.getElementById("res-crystal-val");
+    this.elCrystalBar = document.getElementById("res-crystal-bar");
+    this.elResistVal = document.getElementById("res-resist-val");
+    this.elResistBar = document.getElementById("res-resist-bar");
+    this.elBeamAngle = document.getElementById("hud-beam-angle");
+    this.elContamBox = document.getElementById("hud-contam-box");
+    this.elContamStatus = document.getElementById("hud-contam-status");
+
+    this.elScaleVal = document.getElementById("hud-scale-val");
+    this.elAccuracyVal = document.getElementById("hud-accuracy-val");
+    this.elSporeVal = document.getElementById("hud-spore-val");
+    this.elWallProg = document.getElementById("hud-wall-prog");
+    this.elTimerLabel = document.getElementById("hud-timer-label");
+    this.elTimerVal = document.getElementById("hud-timer-val");
+
+    this._lastSig = "";
+    this._bindButtons();
+  }
+
+  _bindButtons() {
+    document.getElementById("hud-btn-scale-dn").onclick = () => this.game.adjustActiveScale(-0.1);
+    document.getElementById("hud-btn-scale-up").onclick = () => this.game.adjustActiveScale(0.1);
+    document.getElementById("hud-btn-ang-dn").onclick = () => this.game.adjustActiveAngle(-2);
+    document.getElementById("hud-btn-ang-up").onclick = () => this.game.adjustActiveAngle(2);
+    document.getElementById("hud-btn-prev-pt").onclick = () => this.game.cycleRefPoint();
+    document.getElementById("hud-btn-trace").onclick = () => this.game.traceCurrentPoint();
+
+    document.getElementById("hud-btn-tilt-l").onclick = () => this.game.tiltActiveBeam(-0.07);
+    document.getElementById("hud-btn-tilt-r").onclick = () => this.game.tiltActiveBeam(0.07);
+    document.getElementById("hud-btn-stabilize").onclick = () => this.game.interactMechanism();
+
+    document.getElementById("hud-btn-restart").onclick = () => {
+      this.game.audio.playClick();
+      this.game.restartLevel();
+    };
+    document.getElementById("hud-btn-pause").onclick = () => {
+      this.game.audio.playClick();
+      this.game.togglePause();
+    };
+    document.getElementById("hud-btn-help").onclick = () => {
+      this.game.audio.playClick();
+      this.game.openTutorial(true);
+    };
+    document.getElementById("hud-btn-sound").onclick = () => this.game.toggleMute();
+  }
+
+  show(visible) {
+    this.elOverlay.classList.toggle("active", visible);
+  }
+
+  setupLevel(cfg) {
+    this.elTitle.textContent = `LVL ${String(cfg.num).padStart(2, "0")} — ${cfg.name}`;
+    this.elDiff.textContent = cfg.difficulty.toUpperCase();
+    this._lastSig = "";
+  }
+
+  update() {
+    const g = this.game;
+    const st = g.getActiveStation();
+    if (!st) return;
+
+    this.elScore.textContent = `SCORE: ${g.liveScore.toLocaleString()}`;
+    this.elSpecies.textContent = st.blueprint.species;
+    this.elRefPt.textContent = `${st.tracer.activeIdx + 1} / ${st.blueprint.points.length}`;
+    this.elBpPct.textContent = `${st.tracer.getCompletionPct()}%`;
+
+    if (st.tracer.completed) {
+      this.elPantoStatus.textContent = "BLOOMED";
+      this.elPantoStatus.className = "status-pill done";
+    } else if (!st.pantograph.isScaleAligned()) {
+      this.elPantoStatus.textContent = "ADJUST SCALE";
+      this.elPantoStatus.className = "status-pill warn";
+    } else if (!st.pantograph.isAngleAligned()) {
+      this.elPantoStatus.textContent = "ADJUST ANGLE";
+      this.elPantoStatus.className = "status-pill warn";
+    } else {
+      this.elPantoStatus.textContent = "ALIGNED";
+      this.elPantoStatus.className = "status-pill";
+    }
+
+    const r = g.resources;
+    this.elEnergyVal.textContent = `${Math.round(r.energy)}%`;
+    this.elEnergyBar.style.width = `${r.energy}%`;
+    this.elInkVal.textContent = `${Math.round(r.ink)}%`;
+    this.elInkBar.style.width = `${r.ink}%`;
+    this.elCrystalVal.textContent = `${Math.round(r.crystalStability)}%`;
+    this.elCrystalBar.style.width = `${r.crystalStability}%`;
+    this.elResistVal.textContent = `${Math.round(r.contaminationResist)}%`;
+    this.elResistBar.style.width = `${r.contaminationResist}%`;
+
+    const beam = g.getActiveBeam();
+    this.elBeamAngle.textContent = beam ? `${radToDeg(beam.angle).toFixed(1)}°` : "0.0°";
+
+    const spState = g.spores.getWarningState();
+    this.elContamStatus.textContent = spState;
+    this.elContamBox.classList.toggle("alert", g.spores.intensity >= 0.42);
+
+    this.elScaleVal.textContent = `${st.pantograph.scale.toFixed(1)}x / ${st.blueprint.targetScale.toFixed(1)}x`;
+    this.elAccuracyVal.textContent = `${Math.round(g.getOverallAccuracy() * 100)}%`;
+    this.elSporeVal.textContent = `${Math.round(g.spores.intensity * 100)}% · ${spState.split(" ")[0]}`;
+
+    const bloomed = g.stations.filter((s) => s.tracer.completed).length;
+    this.elWallProg.textContent = `${bloomed} / ${g.stations.length} BLOOMED`;
+
+    // Contextual warning / hint banner
+    const anyWarn = g.beams.some((b) => b.isWarning());
+    if (anyWarn) {
+      this.elGuideText.textContent = "CRYSTAL WARNING: Tilt balance beam or press E to center crystal!";
+      this.elGuide.classList.add("warn");
+    } else if (g.spores.intensity >= 0.55) {
+      this.elGuideText.textContent = "SPORE CONTAMINATION HIGH — Wait for safe airflow or collect Filter Ampoules!";
+      this.elGuide.classList.add("warn");
+    } else {
+      this.elGuideText.textContent = g.currentLevelCfg.hint;
+      this.elGuide.classList.remove("warn");
+    }
+
+    if (g.currentLevelCfg.timeLimit > 0) {
+      const rem = Math.max(0, Math.ceil(g.currentLevelCfg.timeLimit - g.elapsedTime));
+      this.elTimerLabel.textContent = "REMAINING";
+      this.elTimerVal.textContent = this._fmtTime(rem);
+      this.elTimerVal.classList.toggle("urgent", rem <= 30);
+    } else {
+      this.elTimerLabel.textContent = "ELAPSED";
+      this.elTimerVal.textContent = this._fmtTime(Math.floor(g.elapsedTime));
+      this.elTimerVal.classList.remove("urgent");
+    }
+
+    const sig = `${g.activeStationIdx}|${g.stations.map((s) => (s.tracer.completed ? 1 : 0)).join(",")}`;
+    if (sig !== this._lastSig) {
+      this._lastSig = sig;
+      this.elBpSelector.innerHTML = "";
+      g.stations.forEach((s, idx) => {
+        const b = document.createElement("button");
+        b.className = `bp-pill${idx === g.activeStationIdx ? " active" : ""}${s.tracer.completed ? " done" : ""}`;
+        b.textContent = s.tracer.completed ? `${s.blueprint.species} ✓` : s.blueprint.species;
+        b.onclick = () => {
+          g.activeStationIdx = idx;
+          g.audio.playClick();
+        };
+        this.elBpSelector.appendChild(b);
+      });
+    }
+  }
+
+  _fmtTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+}
+
+/* ============================================================================
+ * 14. GameManager
+ * Coordinates Canvas rendering, 60fps loop, 8-chapter tutorial, inputs & state
+ * ============================================================================ */
