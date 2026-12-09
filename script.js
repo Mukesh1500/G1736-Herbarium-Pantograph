@@ -546,3 +546,133 @@ class PantographArm {
   }
 }
 
+class Pantograph {
+  constructor(config, blueprint) {
+    this.id = config.id;
+    this.blueprint = blueprint;
+    this.miniX = config.miniX;
+    this.miniY = config.miniY;
+    this.wallX = config.wallX;
+    this.wallY = config.wallY;
+    this.pivotX = config.pivotX ?? (this.miniX - 56);
+    this.pivotY = config.pivotY ?? (this.miniY + 52);
+
+    this.scale = config.initialScale ?? blueprint.targetScale;
+    this.angleOffset = config.initialAngle ?? blueprint.targetAngle; // degrees
+    this.minScale = 1.4;
+    this.maxScale = 3.4;
+
+    // Stylus starts near first reference point
+    const p0 = blueprint.points[0] || { x: 0, y: 0 };
+    this.stylusDx = p0.x;
+    this.stylusDy = p0.y;
+  }
+
+  moveStylus(ddx, ddy) {
+    this.stylusDx = clamp(this.stylusDx + ddx, -48, 48);
+    this.stylusDy = clamp(this.stylusDy + ddy, -48, 48);
+  }
+
+  setStylusWorld(wx, wy) {
+    this.stylusDx = clamp(wx - this.miniX, -48, 48);
+    this.stylusDy = clamp(wy - this.miniY, -48, 48);
+  }
+
+  adjustScale(delta) {
+    this.scale = +(clamp(this.scale + delta, this.minScale, this.maxScale)).toFixed(2);
+  }
+
+  adjustAngle(delta) {
+    this.angleOffset = +(clamp(this.angleOffset + delta, -25, 25)).toFixed(1);
+  }
+
+  transformPoint(dx, dy) {
+    const rad = degToRad(this.angleOffset);
+    const sx = dx * this.scale;
+    const sy = dy * this.scale;
+    return {
+      x: this.wallX + sx * Math.cos(rad) - sy * Math.sin(rad),
+      y: this.wallY + sx * Math.sin(rad) + sy * Math.cos(rad)
+    };
+  }
+
+  getStylusPos() {
+    return { x: this.miniX + this.stylusDx, y: this.miniY + this.stylusDy };
+  }
+
+  getWallNibPos() {
+    return this.transformPoint(this.stylusDx, this.stylusDy);
+  }
+
+  isScaleAligned() {
+    return Math.abs(this.scale - this.blueprint.targetScale) <= 0.16;
+  }
+
+  isAngleAligned() {
+    return Math.abs(this.angleOffset - this.blueprint.targetAngle) <= 3.5;
+  }
+
+  draw(ctx, isSelected) {
+    const sty = this.getStylusPos();
+    const nib = this.getWallNibPos();
+
+    // Linkage elbow geometry for realistic articulated 4-bar pantograph
+    const midX = (this.pivotX + nib.x) * 0.5;
+    const midY = (this.pivotY + nib.y) * 0.5;
+    const dx = nib.x - this.pivotX;
+    const dy = nib.y - this.pivotY;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const elbowTop = { x: midX + nx * 62, y: midY + ny * 62 };
+    const elbowSub = { x: (sty.x + nib.x) * 0.5 + nx * 28, y: (sty.y + nib.y) * 0.5 + ny * 28 };
+
+    ctx.save();
+    if (!isSelected) ctx.globalAlpha = 0.72;
+
+    // Anchor plinth
+    ctx.fillStyle = "#3f2818";
+    ctx.strokeStyle = "#d49e3a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mechanical brass arms
+    PantographArm.drawBar(ctx, this.pivotX, this.pivotY, elbowTop.x, elbowTop.y, 6);
+    PantographArm.drawBar(ctx, elbowTop.x, elbowTop.y, nib.x, nib.y, 6);
+    PantographArm.drawBar(ctx, this.pivotX, this.pivotY, sty.x, sty.y, 5);
+    PantographArm.drawBar(ctx, sty.x, sty.y, elbowSub.x, elbowSub.y, 5);
+    PantographArm.drawBar(ctx, elbowSub.x, elbowSub.y, nib.x, nib.y, 5);
+
+    // Tracing Stylus reticle
+    ctx.strokeStyle = isSelected ? "#ffda7d" : "#a9c7b2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sty.x, sty.y, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#ffda7d";
+    ctx.beginPath();
+    ctx.arc(sty.x, sty.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Enlarged Ink Nib on wall
+    ctx.strokeStyle = this.isScaleAligned() && this.isAngleAligned() ? "#68e1fd" : "#f27da4";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(nib.x, nib.y, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = this.blueprint.petalColor;
+    ctx.beginPath();
+    ctx.arc(nib.x, nib.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+ * 6. BlueprintTracer & 7. DrawingWall
+ * Tracks reference-point tracing, accuracy scoring, correction & wall blooming
+ * ============================================================================ */
