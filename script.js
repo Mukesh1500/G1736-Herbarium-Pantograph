@@ -415,3 +415,134 @@ class BotanicalEnvironment {
  * 3. Blueprint
  * Defines the 10 botanical species and normalized miniature point curves
  * ============================================================================ */
+class Blueprint {
+  constructor(config) {
+    this.id = config.id;
+    this.species = config.species;
+    this.targetScale = config.targetScale ?? 2.0;
+    this.targetAngle = config.targetAngle ?? 0;
+    this.petalColor = config.petalColor ?? "#f27da4";
+    this.accentColor = config.accentColor ?? "#ffda7d";
+    this.stemColor = "#4eb87d";
+    this.points = Blueprint.buildSpeciesPoints(this.species);
+  }
+
+  static buildSpeciesPoints(species) {
+    const pts = [];
+    const addRing = (cx, cy, rx, ry, count, startAng = 0, section = "Crown") => {
+      for (let i = 0; i < count; i++) {
+        const a = startAng + (i / count) * Math.PI * 2;
+        pts.push({ x: Math.round(cx + Math.cos(a) * rx), y: Math.round(cy + Math.sin(a) * ry), section });
+      }
+    };
+
+    switch (species) {
+      case "Rose":
+        pts.push({ x: 0, y: 36, section: "Stem" }, { x: 0, y: 18, section: "Stem" }, { x: -16, y: 20, section: "Leaf" }, { x: 16, y: 16, section: "Leaf" });
+        addRing(0, -8, 24, 22, 6, -Math.PI / 2, "Petals");
+        break;
+      case "Lily":
+        pts.push({ x: 0, y: 36, section: "Stem" }, { x: 0, y: 16, section: "Stem" });
+        for (let i = 0; i < 6; i++) {
+          const a = -Math.PI / 2 + (i / 6) * Math.PI * 2;
+          pts.push({ x: Math.round(Math.cos(a) * 28), y: Math.round(-8 + Math.sin(a) * 26), section: i < 3 ? "Upper" : "Lower" });
+        }
+        pts.push({ x: 0, y: -8, section: "Stamen" });
+        break;
+      case "Sunflower":
+        pts.push({ x: 0, y: 36, section: "Stem" }, { x: -15, y: 22, section: "Leaf" }, { x: 15, y: 20, section: "Leaf" });
+        addRing(0, -8, 28, 28, 8, 0, "Ray Petals");
+        break;
+      case "Orchid":
+        pts.push({ x: -10, y: 34, section: "Stem" }, { x: -2, y: 14, section: "Stem" });
+        pts.push({ x: 0, y: -32, section: "Dorsal" }, { x: -28, y: -12, section: "Wing L" }, { x: 28, y: -12, section: "Wing R" });
+        pts.push({ x: -20, y: 12, section: "Petal L" }, { x: 20, y: 12, section: "Petal R" }, { x: 0, y: 4, section: "Lip" });
+        break;
+      case "Tulip":
+        pts.push({ x: 0, y: 36, section: "Stem" }, { x: -18, y: 18, section: "Leaf" }, { x: 18, y: 18, section: "Leaf" });
+        pts.push({ x: -18, y: -4, section: "Cup" }, { x: -16, y: -28, section: "Cup" }, { x: 0, y: -34, section: "Cup" }, { x: 16, y: -28, section: "Cup" }, { x: 18, y: -4, section: "Cup" }, { x: 0, y: 6, section: "Base" });
+        break;
+      case "Fern":
+        for (let i = 0; i < 5; i++) {
+          const y = 32 - i * 16;
+          pts.push({ x: 0, y, section: "Rachis" });
+          if (i > 0) {
+            const w = 28 - i * 4;
+            pts.push({ x: -w, y: y - 4, section: "Fronds" }, { x: w, y: y - 4, section: "Fronds" });
+          }
+        }
+        break;
+      case "Lotus":
+        pts.push({ x: -26, y: 24, section: "Pad" }, { x: 26, y: 24, section: "Pad" }, { x: 0, y: 28, section: "Pad" });
+        addRing(0, -4, 26, 20, 6, -Math.PI / 2, "Inner Petals");
+        pts.push({ x: 0, y: -32, section: "Crown" });
+        break;
+      case "Hibiscus":
+        pts.push({ x: -8, y: 34, section: "Stem" });
+        addRing(0, -6, 28, 26, 5, -Math.PI / 2, "Ruffled Petals");
+        pts.push({ x: 14, y: -20, section: "Stamen" }, { x: 22, y: -28, section: "Stamen" });
+        break;
+      case "Wildflower":
+        pts.push({ x: 0, y: 36, section: "Stem" }, { x: -20, y: 12, section: "Branch" }, { x: 20, y: 12, section: "Branch" });
+        addRing(-20, -12, 13, 13, 4, 0, "Left Bloom");
+        addRing(20, -12, 13, 13, 4, 0, "Right Bloom");
+        addRing(0, -24, 14, 14, 4, Math.PI / 4, "Top Bloom");
+        break;
+      case "Botanical Vine":
+      default:
+        pts.push(
+          { x: -26, y: 32, section: "Tendril" },
+          { x: -12, y: 14, section: "Tendril" },
+          { x: -28, y: -2, section: "Leaf" },
+          { x: 6, y: -2, section: "Tendril" },
+          { x: 24, y: 10, section: "Bloom A" },
+          { x: 18, y: -18, section: "Tendril" },
+          { x: -8, y: -28, section: "Bloom B" },
+          { x: 26, y: -32, section: "Tip" }
+        );
+        break;
+    }
+    return pts;
+  }
+}
+
+/* ============================================================================
+ * 4. PantographArm & 5. Pantograph
+ * 4-bar brass linkage transforming miniature stylus coords to enlarged wall nib
+ * ============================================================================ */
+class PantographArm {
+  static drawBar(ctx, x1, y1, x2, y2, thickness = 7) {
+    ctx.save();
+    ctx.strokeStyle = "#3e2613";
+    ctx.lineWidth = thickness + 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, "#c89232");
+    grad.addColorStop(0.5, "#ffe184");
+    grad.addColorStop(1, "#a6731f");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = thickness;
+    ctx.stroke();
+
+    // Brass pivot rivets
+    [
+      [x1, y1],
+      [x2, y2]
+    ].forEach(([px, py]) => {
+      ctx.fillStyle = "#f6f0e1";
+      ctx.strokeStyle = "#6e4714";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, thickness * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+}
+
