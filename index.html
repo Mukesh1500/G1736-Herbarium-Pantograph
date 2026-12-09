@@ -317,3 +317,68 @@
       </footer>
     </div>
 
+    <!-- ==================== PAUSE ==================== -->
+    <section id="screen-pause" class="overlay-screen" aria-label="Game Paused">
+      <div class="modal-panel small-panel botanical-panel">
+        <span class="eyebrow">CONSERVATORY PAUSED</span>
+        <h2>WORKSTATION SUSPENDED</h2>
+        <div class="stack-btns">
+          <button id="btn-pause-resume" class="btn btn-primary">▶ RESUME (P)</button>
+          <button id="btn-pause-restart" class="btn btn-secondary">↻ RESTART LEVEL (R)</button>
+          <button id="btn-pause-help" class="btn btn-secondary">📖 HOW TO PLAY</button>
+          <button id="btn-pause-settings" class="btn btn-secondary">⚙ SETTINGS</button>
+          <button id="btn-pause-menu" class="btn btn-ghost">← MAIN MENU (ESC)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LEVEL COMPLETE ==================== -->
+    <section id="screen-win" class="overlay-screen" aria-label="Level Complete">
+      <div class="modal-panel medium-panel botanical-panel center-modal">
+        <span class="eyebrow" id="win-sector-label">WING 01 RESTORED</span>
+        <h2 id="win-title">BOTANICAL WALL IN FULL BLOOM</h2>
+        <div class="stars-display" id="win-stars">★★★</div>
+        <div class="score-breakdown" id="win-breakdown"></div>
+        <div class="modal-cta-row">
+          <button id="btn-win-replay" class="btn btn-secondary">↻ REPLAY LEVEL</button>
+          <button id="btn-win-menu" class="btn btn-ghost">MAIN MENU</button>
+          <button id="btn-win-next" class="btn btn-primary">NEXT LEVEL ▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GRAND CONSERVATORY VICTORY ==================== -->
+    <section id="screen-victory" class="overlay-screen" aria-label="Campaign Victory">
+      <div class="modal-panel medium-panel botanical-panel center-modal victory-glow">
+        <span class="eyebrow">PROJECT G1736 · GRAND CONSERVATORY RESTORED</span>
+        <h2>ALL BOTANICAL WALLS IN FULL BLOOM!</h2>
+        <p class="victory-copy">
+          Every pressed-flora specimen across all ten wings now blossoms in radiant color across the sunlit glasshouse.
+          Masterful pantograph precision and crystal stewardship!
+        </p>
+        <div class="stars-display" id="victory-stars">30 / 30 ★</div>
+        <div class="score-breakdown" id="victory-summary"></div>
+        <div class="modal-cta-row">
+          <button id="btn-victory-levels" class="btn btn-secondary">❀ REPLAY WINGS</button>
+          <button id="btn-victory-menu" class="btn btn-primary">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME OVER ==================== -->
+    <section id="screen-gameover" class="overlay-screen" aria-label="Game Over">
+      <div class="modal-panel small-panel botanical-panel center-modal danger-modal">
+        <span class="eyebrow danger-text">RESTORATION INTERRUPTED</span>
+        <h2>WORKSTATION FAILED</h2>
+        <p id="gameover-reason" class="gameover-reason">The fragile crystal slipped from the balance beam.</p>
+        <div class="stack-btns">
+          <button id="btn-gameover-retry" class="btn btn-primary">↻ RETRY LEVEL</button>
+          <button id="btn-gameover-menu" class="btn btn-ghost">← MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
