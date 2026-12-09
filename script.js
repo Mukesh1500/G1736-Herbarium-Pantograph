@@ -676,3 +676,295 @@ class Pantograph {
  * 6. BlueprintTracer & 7. DrawingWall
  * Tracks reference-point tracing, accuracy scoring, correction & wall blooming
  * ============================================================================ */
+class BlueprintTracer {
+  constructor(pantograph, blueprint) {
+    this.pantograph = pantograph;
+    this.blueprint = blueprint;
+    this.activeIdx = 0;
+    this.pointStates = blueprint.points.map(() => ({
+      traced: false,
+      accuracy: 0,
+      wallX: 0,
+      wallY: 0
+    }));
+    this.completed = false;
+  }
+
+  selectNextPoint() {
+    const n = this.pointStates.length;
+    for (let offset = 1; offset <= n; offset++) {
+      const idx = (this.activeIdx + offset) % n;
+      if (!this.pointStates[idx].traced || this.pointStates[idx].accuracy < 0.75) {
+        this.activeIdx = idx;
+        return;
+      }
+    }
+    this.activeIdx = (this.activeIdx + 1) % n;
+  }
+
+  attemptTrace(contaminationLevel) {
+    const pts = this.blueprint.points;
+    const styX = this.pantograph.stylusDx;
+    const styY = this.pantograph.stylusDy;
+
+    // Prefer active point if within 16px, else find closest point within 15px
+    let targetIdx = this.activeIdx;
+    let dist = Math.hypot(styX - pts[targetIdx].x, styY - pts[targetIdx].y);
+    if (dist > 16) {
+      let bestIdx = -1;
+      let bestD = 15;
+      for (let i = 0; i < pts.length; i++) {
+        const d = Math.hypot(styX - pts[i].x, styY - pts[i].y);
+        if (d < bestD) {
+          bestD = d;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) return { success: false, reason: "Move stylus onto a pulsing reference point." };
+      targetIdx = bestIdx;
+      dist = bestD;
+    }
+
+    const pt = pts[targetIdx];
+    const scaleErr = Math.abs(this.pantograph.scale - this.blueprint.targetScale);
+    const angleErr = Math.abs(this.pantograph.angleOffset - this.blueprint.targetAngle);
+    const contamPenalty = contaminationLevel * 0.42;
+    const posPenalty = (dist / 16) * 0.14;
+    const acc = clamp(1.0 - scaleErr * 0.45 - angleErr * 0.025 - contamPenalty - posPenalty, 0.25, 1.0);
+
+    // Compute stamped wall coordinate with spore scatter if contaminated
+    const nib = this.pantograph.getWallNibPos();
+    const jitter = contaminationLevel * 12;
+    this.pointStates[targetIdx] = {
+      traced: true,
+      accuracy: acc,
+      wallX: nib.x + (Math.random() - 0.5) * jitter,
+      wallY: nib.y + (Math.random() - 0.5) * jitter
+    };
+
+    // Advance active index cleanly to next untraced point
+    const nextUntraced = this.pointStates.findIndex((s) => !s.traced);
+    if (nextUntraced >= 0) {
+      this.activeIdx = nextUntraced;
+    }
+
+    const allTraced = this.pointStates.every((s) => s.traced);
+    const avgAcc = this.getAverageAccuracy();
+    if (allTraced && avgAcc >= 0.65) {
+      this.completed = true;
+    }
+
+    return {
+      success: true,
+      accuracy: acc,
+      completedNow: this.completed,
+      allTraced,
+      avgAcc
+    };
+  }
+
+  getCompletionPct() {
+    const done = this.pointStates.filter((s) => s.traced).length;
+    return Math.round((done / Math.max(1, this.pointStates.length)) * 100);
+  }
+
+  getAverageAccuracy() {
+    const traced = this.pointStates.filter((s) => s.traced);
+    if (!traced.length) return 1.0;
+    const sum = traced.reduce((a, b) => a + b.accuracy, 0);
+    return sum / traced.length;
+  }
+}
+
+class DrawingWall {
+  constructor(pantograph, blueprint, tracer, wallW = 240, wallH = 230) {
+    this.pantograph = pantograph;
+    this.blueprint = blueprint;
+    this.tracer = tracer;
+    this.w = wallW;
+    this.h = wallH;
+    this.bloomProgress = 0;
+  }
+
+  update(dt) {
+    if (this.tracer.completed && this.bloomProgress < 1) {
+      this.bloomProgress = Math.min(1, this.bloomProgress + dt * 1.4);
+    }
+  }
+
+  _getTargetWallPt(pt) {
+    const rad = degToRad(this.blueprint.targetAngle);
+    const sx = pt.x * this.blueprint.targetScale;
+    const sy = pt.y * this.blueprint.targetScale;
+    return {
+      x: this.pantograph.wallX + sx * Math.cos(rad) - sy * Math.sin(rad),
+      y: this.pantograph.wallY + sx * Math.sin(rad) + sy * Math.cos(rad)
+    };
+  }
+
+  drawMiniatureCard(ctx, isSelected) {
+    const mx = this.pantograph.miniX;
+    const my = this.pantograph.miniY;
+
+    ctx.save();
+    // Vellum pressed-flora card
+    ctx.fillStyle = "#f2ead6";
+    ctx.strokeStyle = isSelected ? "#ffda7d" : "#8a6d4b";
+    ctx.lineWidth = isSelected ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(mx - 54, my - 54, 108, 108, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Miniature pressed-flora outline
+    const pts = this.blueprint.points;
+    ctx.strokeStyle = "rgba(64, 104, 78, 0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(mx + p.x, my + p.y);
+      else ctx.lineTo(mx + p.x, my + p.y);
+    });
+    ctx.stroke();
+
+    // Reference dots
+    pts.forEach((p, idx) => {
+      const st = this.tracer.pointStates[idx];
+      const active = isSelected && idx === this.tracer.activeIdx;
+      ctx.beginPath();
+      ctx.arc(mx + p.x, my + p.y, active ? 5.2 : 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = st.traced
+        ? st.accuracy >= 0.72
+          ? "#2e9c64"
+          : "#e09026"
+        : active
+        ? "#ffba26"
+        : "#789280";
+      ctx.fill();
+    });
+
+    ctx.font = "700 10px Georgia, serif";
+    ctx.fillStyle = "#4d3822";
+    ctx.textAlign = "center";
+    ctx.fillText(this.blueprint.species.toUpperCase(), mx, my + 48);
+    ctx.restore();
+  }
+
+  drawWallSurface(ctx, isSelected, contaminationLevel) {
+    const wx = this.pantograph.wallX;
+    const wy = this.pantograph.wallY;
+    const hw = this.w * 0.5;
+    const hh = this.h * 0.5;
+
+    ctx.save();
+    // Ornate limestone/stucco wall panel with mahogany frame
+    ctx.fillStyle = "#4a301e";
+    ctx.beginPath();
+    ctx.roundRect(wx - hw - 10, wy - hh - 10, this.w + 20, this.h + 20, 12);
+    ctx.fill();
+
+    const stucco = ctx.createLinearGradient(wx - hw, wy - hh, wx + hw, wy + hh);
+    stucco.addColorStop(0, "#f5efe0");
+    stucco.addColorStop(1, "#e1d6be");
+    ctx.fillStyle = stucco;
+    ctx.strokeStyle = this.tracer.completed ? "#49c983" : isSelected ? "#ffda7d" : "#9e8b6e";
+    ctx.lineWidth = this.tracer.completed ? 3.2 : 2;
+    ctx.beginPath();
+    ctx.roundRect(wx - hw, wy - hh, this.w, this.h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Target architectural ghost guide
+    const pts = this.blueprint.points;
+    ctx.strokeStyle = "rgba(110, 130, 114, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const wp = this._getTargetWallPt(p);
+      if (i === 0) ctx.moveTo(wp.x, wp.y);
+      else ctx.lineTo(wp.x, wp.y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Target reference nodes on wall
+    pts.forEach((p, i) => {
+      const wp = this._getTargetWallPt(p);
+      const st = this.tracer.pointStates[i];
+      const active = isSelected && i === this.tracer.activeIdx && !this.tracer.completed;
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.y, active ? 7.5 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = st.traced
+        ? st.accuracy >= 0.72
+          ? "rgba(46, 156, 100, 0.85)"
+          : "rgba(224, 144, 38, 0.85)"
+        : active
+        ? "rgba(255, 194, 46, 0.88)"
+        : "rgba(116, 138, 122, 0.45)";
+      ctx.fill();
+    });
+
+    // Traced botanical ink segments
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    for (let i = 1; i < pts.length; i++) {
+      const prev = this.tracer.pointStates[i - 1];
+      const cur = this.tracer.pointStates[i];
+      if (prev.traced && cur.traced) {
+        ctx.strokeStyle = cur.accuracy >= 0.72 ? this.blueprint.petalColor : "#d9822b";
+        ctx.beginPath();
+        ctx.moveTo(prev.wallX, prev.wallY);
+        ctx.lineTo(cur.wallX, cur.wallY);
+        ctx.stroke();
+      }
+    }
+
+    // Spore contamination haze on wall
+    if (contaminationLevel > 0.12 && !this.tracer.completed) {
+      ctx.fillStyle = `rgba(155, 92, 204, ${contaminationLevel * 0.28})`;
+      ctx.beginPath();
+      ctx.roundRect(wx - hw, wy - hh, this.w, this.h, 8);
+      ctx.fill();
+    }
+
+    // Blooming flower celebration overlay when completed
+    if (this.bloomProgress > 0) {
+      ctx.save();
+      ctx.translate(wx, wy - 12);
+      ctx.scale(this.bloomProgress, this.bloomProgress);
+      ctx.globalAlpha = 0.88;
+      const petalCount = 6;
+      for (let k = 0; k < petalCount; k++) {
+        ctx.save();
+        ctx.rotate((k / petalCount) * Math.PI * 2);
+        ctx.fillStyle = this.blueprint.petalColor;
+        ctx.beginPath();
+        ctx.ellipse(0, -34, 16, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = this.blueprint.accentColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Wall label & scale tag
+    ctx.font = "700 11px Georgia, serif";
+    ctx.fillStyle = "#4d3822";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `${this.blueprint.species} Wall · Target ${this.blueprint.targetScale.toFixed(1)}x`,
+      wx,
+      wy + hh - 8
+    );
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+ * 8. CrystalPayload & 9. BalanceBeam
+ * Real 1D gravity/tilt/friction crystal physics on a tilting mahogany beam
+ * ============================================================================ */
