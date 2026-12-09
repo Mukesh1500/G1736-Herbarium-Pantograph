@@ -216,3 +216,202 @@ class AudioManager {
  * 2. BotanicalEnvironment
  * Renders vaulted glass conservatory, sunlight shafts, swaying vines & flora
  * ============================================================================ */
+class BotanicalEnvironment {
+  constructor() {
+    this.time = 0;
+    this.motes = [];
+    for (let i = 0; i < 32; i++) {
+      this.motes.push({
+        x: Math.random() * LOGICAL_WIDTH,
+        y: Math.random() * LOGICAL_HEIGHT,
+        r: 1 + Math.random() * 2.2,
+        speed: 8 + Math.random() * 14,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  update(dt) {
+    this.time += dt;
+    for (const m of this.motes) {
+      m.y -= m.speed * dt;
+      m.x += Math.sin(this.time * 0.9 + m.phase) * 7 * dt;
+      if (m.y < -10) {
+        m.y = LOGICAL_HEIGHT + 10;
+        m.x = Math.random() * LOGICAL_WIDTH;
+      }
+    }
+  }
+
+  draw(ctx, palette = {}, celebrationBloom = false) {
+    const topC = palette.top || "#103224";
+    const midC = palette.mid || "#245941";
+    const botC = palette.bot || "#0d2118";
+
+    // Conservatory glass backdrop
+    const bg = ctx.createLinearGradient(0, -100, 0, LOGICAL_HEIGHT + 120);
+    bg.addColorStop(0, topC);
+    bg.addColorStop(0.55, midC);
+    bg.addColorStop(1, botC);
+    ctx.fillStyle = bg;
+    ctx.fillRect(-400, -200, LOGICAL_WIDTH + 800, LOGICAL_HEIGHT + 400);
+
+    // Arched Victorian conservatory iron trusses & glass panes
+    ctx.save();
+    ctx.strokeStyle = "rgba(182, 218, 194, 0.18)";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      const cx = 140 + i * 250;
+      ctx.beginPath();
+      ctx.moveTo(cx - 125, LOGICAL_HEIGHT);
+      ctx.lineTo(cx - 125, 195);
+      ctx.quadraticCurveTo(cx, 35, cx + 125, 195);
+      ctx.lineTo(cx + 125, LOGICAL_HEIGHT);
+      ctx.stroke();
+    }
+
+    // Horizontal glazing ribs
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(246, 240, 225, 0.08)";
+    for (let y = 90; y < 560; y += 75) {
+      ctx.beginPath();
+      ctx.moveTo(-200, y);
+      ctx.lineTo(LOGICAL_WIDTH + 200, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Diagonal golden sunlight beams streaming through conservatory roof
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const bx = 180 + i * 360;
+      const beamGrad = ctx.createLinearGradient(bx, 0, bx + 240, 620);
+      beamGrad.addColorStop(0, "rgba(255, 228, 145, 0.14)");
+      beamGrad.addColorStop(0.7, "rgba(255, 218, 125, 0.04)");
+      beamGrad.addColorStop(1, "rgba(255, 218, 125, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(bx, -50);
+      ctx.lineTo(bx + 125, -50);
+      ctx.lineTo(bx + 330, LOGICAL_HEIGHT);
+      ctx.lineTo(bx + 150, LOGICAL_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Background hanging botanical ferns & swaying leaves
+    this._drawHangingPlanter(ctx, 130, 52, 0.9);
+    this._drawHangingPlanter(ctx, 1150, 56, 0.95);
+    this._drawExoticFoliageCluster(ctx, 60, 585, 1);
+    this._drawExoticFoliageCluster(ctx, 1220, 585, -1);
+
+    // Warm mahogany workbench floor & drafting shelf
+    const woodGrad = ctx.createLinearGradient(0, 595, 0, LOGICAL_HEIGHT + 80);
+    woodGrad.addColorStop(0, "#68442c");
+    woodGrad.addColorStop(0.35, "#4d311f");
+    woodGrad.addColorStop(1, "#27180f");
+    ctx.fillStyle = woodGrad;
+    ctx.fillRect(-400, 598, LOGICAL_WIDTH + 800, 220);
+    ctx.fillStyle = "rgba(255, 218, 125, 0.22)";
+    ctx.fillRect(-400, 598, LOGICAL_WIDTH + 800, 3);
+
+    // Sunlit golden dust motes
+    ctx.save();
+    for (const m of this.motes) {
+      ctx.fillStyle = "rgba(255, 232, 165, 0.34)";
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Grand Conservatory celebration flowers on victory
+    if (celebrationBloom) {
+      for (let i = 0; i < 16; i++) {
+        const fx = 110 + ((i * 73) % 1060);
+        const fy = 120 + Math.sin(this.time * 1.4 + i) * 14 + (i % 4) * 95;
+        this._drawCelebrationBlossom(ctx, fx, fy, ["#f27da4", "#ffda7d", "#b597e8", "#68e1fd"][i % 4]);
+      }
+    }
+  }
+
+  _drawHangingPlanter(ctx, x, y, scale) {
+    const sway = Math.sin(this.time * 1.2 + x * 0.01) * 0.06;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(sway);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = "#d49e3a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -60);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-16, 22);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(16, 22);
+    ctx.stroke();
+
+    // Pot
+    ctx.fillStyle = "#8a5a3a";
+    ctx.beginPath();
+    ctx.moveTo(-20, 22);
+    ctx.lineTo(20, 22);
+    ctx.lineTo(14, 42);
+    ctx.lineTo(-14, 42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cascading fern fronds
+    ctx.strokeStyle = "#3ca370";
+    ctx.lineWidth = 3;
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * 4, 24);
+      ctx.quadraticCurveTo(i * 12, 48, i * 16, 72 + Math.abs(i) * 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawExoticFoliageCluster(ctx, x, y, dir) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    for (let i = 0; i < 5; i++) {
+      const a = -1.2 + i * 0.35 + Math.sin(this.time * 1.1 + i) * 0.04;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = i % 2 === 0 ? "#246b4b" : "#328a62";
+      ctx.beginPath();
+      ctx.ellipse(38, 0, 42, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _drawCelebrationBlossom(ctx, x, y, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(this.time * 0.5);
+    ctx.fillStyle = color;
+    for (let p = 0; p < 5; p++) {
+      ctx.rotate((Math.PI * 2) / 5);
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 6, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#ffda7d";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+ * 3. Blueprint
+ * Defines the 10 botanical species and normalized miniature point curves
+ * ============================================================================ */
