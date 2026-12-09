@@ -99,3 +99,95 @@
       </div>
     </section>
 
+    <!-- ==================== SETTINGS ==================== -->
+    <section id="screen-settings" class="overlay-screen" aria-label="Settings">
+      <div class="modal-panel medium-panel botanical-panel">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">CONSERVATORY ACOUSTICS &amp; DISPLAY</span>
+            <h2>SETTINGS</h2>
+          </div>
+          <button id="btn-settings-close" class="btn btn-ghost">✕ CLOSE</button>
+        </header>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div>
+              <strong>Master Audio</strong>
+              <p>Mute or unmute botanical music, greenhouse ambience, and SFX.</p>
+            </div>
+            <button id="btn-set-mute" class="btn btn-secondary btn-sm">SOUND: ON</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Master Volume</strong>
+              <p>Overall audio output level.</p>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="range-master-vol" min="0" max="100" value="75" />
+              <span id="val-master-vol">75%</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Sound Effects Volume</strong>
+              <p>Brass pantograph linkage, ink stamps, crystal chimes, spore alerts.</p>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="range-sfx-vol" min="0" max="100" value="85" />
+              <span id="val-sfx-vol">85%</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Conservatory Music &amp; Ambience</strong>
+              <p>Soothing harp/pad melody and glasshouse rustle.</p>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="range-amb-vol" min="0" max="100" value="55" />
+              <span id="val-amb-vol">55%</span>
+            </div>
+          </div>
+          <div class="setting-row danger-row">
+            <div>
+              <strong>Reset Campaign Progress</strong>
+              <p>Clear unlocked conservatory wings and saved star ratings.</p>
+            </div>
+            <button id="btn-reset-progress" class="btn btn-danger btn-sm">RESET SAVE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CREDITS ==================== -->
+    <section id="screen-credits" class="overlay-screen" aria-label="Credits">
+      <div class="modal-panel medium-panel botanical-panel">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">PROJECT G1736 ARCHIVE</span>
+            <h2>CONSERVATORY LORE &amp; CREDITS</h2>
+          </div>
+          <button id="btn-credits-close" class="btn btn-ghost">✕ CLOSE</button>
+        </header>
+        <div class="credits-content">
+          <div class="brief-block">
+            <h3>THE HERBARIUM RESTORATION</h3>
+            <p>
+              As Caretaker of the Grand Glass Conservatory, you operate Victorian brass pantographs to scale
+              delicate pressed-flora specimens onto towering plaster walls. Balance fragile resonant crystals
+              along tilting mahogany beams, conserve floral ink and solar energy, and navigate seasonal spore
+              storms across 10 unique botanical species.
+            </p>
+          </div>
+          <div class="brief-block">
+            <h3>BOTANICAL SPECIES ARCHIVE</h3>
+            <p>Rose · Lily · Sunflower · Orchid · Tulip · Fern · Lotus · Hibiscus · Wildflower · Botanical Vine</p>
+          </div>
+          <div class="brief-block">
+            <h3>PRODUCTION CREDITS</h3>
+            <p><strong>Title:</strong> G1736: Herbarium Pantograph</p>
+            <p><strong>Engine:</strong> HTML5 Canvas 4-Bar Linkage Pantograph &amp; Crystal Physics · Web Audio Synth</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
