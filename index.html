@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1736: Herbarium Pantograph — Botanical Conservatory Strategy</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-root">
+    <canvas id="game-canvas" aria-label="Herbarium Pantograph Glass Conservatory Viewport"></canvas>
+
+    <!-- ==================== MAIN MENU ==================== -->
+    <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
+      <div class="menu-card botanical-panel">
+        <div class="menu-brand">
+          <img src="assets/images/logo-emblem.svg" alt="Herbarium Pantograph Emblem" class="brand-emblem" />
+          <div class="brand-text">
+            <span class="project-tag">PROJECT G1736 · ROYAL BOTANICAL CONSERVATORY</span>
+            <h1 class="game-title">HERBARIUM <span>PANTOGRAPH</span></h1>
+            <p class="game-subtitle">Pressed-Flora Enlargement, Crystal Balance &amp; Spore-Control Strategy</p>
+          </div>
+        </div>
+
+        <div class="menu-stats-strip">
+          <div class="stat-pill"><span class="label">CONSERVATORY</span><span class="val" id="menu-progress-val">0 / 10</span></div>
+          <div class="stat-pill"><span class="label">STARS</span><span class="val" id="menu-stars-val">0 / 30 ★</span></div>
+          <div class="stat-pill"><span class="label">HIGH SCORE</span><span class="val" id="menu-score-val">0</span></div>
+        </div>
+
+        <nav class="menu-actions" aria-label="Main Navigation">
+          <button id="btn-start-game" class="btn btn-primary btn-lg">
+            <span>▶ START GAME</span>
+            <span class="btn-sub" id="btn-start-sub">Begin Level 1</span>
+          </button>
+          <div class="menu-grid-btns">
+            <button id="btn-level-select" class="btn btn-secondary">❀ LEVEL SELECTION</button>
+            <button id="btn-how-to-play" class="btn btn-secondary">📖 HOW TO PLAY</button>
+            <button id="btn-settings" class="btn btn-secondary">⚙ SETTINGS</button>
+            <button id="btn-credits" class="btn btn-secondary">☰ CREDITS &amp; LORE</button>
+          </div>
+        </nav>
+
+        <div class="menu-footer">
+          <button id="btn-menu-sound" class="btn btn-ghost btn-sm">
+            <span id="menu-sound-icon">🔊</span> SOUND: <strong id="menu-sound-label">ON</strong>
+          </button>
+          <span class="version-tag">10-Level Conservatory Campaign · 10 Botanical Species</span>
+        </div>
+      </div>
+    </section>
+
