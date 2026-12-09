@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe799"/>
+      <stop offset="50%" stop-color="#d49e3a"/>
+      <stop offset="100%" stop-color="#7c5313"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c875e"/>
+      <stop offset="100%" stop-color="#103625"/>
+    </linearGradient>
+    <linearGradient id="crystal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b4f5ff"/>
+      <stop offset="100%" stop-color="#2299dd"/>
+    </linearGradient>
+  </defs>
+  <circle cx="90" cy="90" r="84" fill="url(#emerald)" stroke="url(#gold)" stroke-width="5"/>
+  <circle cx="90" cy="90" r="72" fill="none" stroke="#ffda7d" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <!-- Greenhouse Arch -->
+  <path d="M36 125 L36 74 Q90 22 144 74 L144 125" fill="none" stroke="#a9c7b2" stroke-width="2.5" stroke-opacity="0.6"/>
+  <line x1="90" y1="36" x2="90" y2="125" stroke="#a9c7b2" stroke-width="1.5" stroke-opacity="0.4"/>
+  <!-- Pantograph Linkage -->
+  <path d="M44 126 L76 62 L132 76 L100 132 Z" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="44" cy="126" r="5" fill="#f6f0e1" stroke="#7c5313" stroke-width="2"/>
+  <circle cx="76" cy="62" r="4.5" fill="#ffe799"/>
+  <circle cx="132" cy="76" r="4.5" fill="#ffe799"/>
+  <circle cx="100" cy="132" r="5" fill="#f27da4"/>
+  <!-- Rose Blossom -->
+  <circle cx="104" cy="94" r="20" fill="#f27da4" fill-opacity="0.9"/>
+  <circle cx="96" cy="88" r="11" fill="#ffb8d0"/>
+  <circle cx="110" cy="90" r="9" fill="#d95382"/>
+  <circle cx="104" cy="96" r="6" fill="#ffda7d"/>
+  <!-- Crystal Badge -->
+  <polygon points="90,136 99,150 90,164 81,150" fill="url(#crystal)" stroke="#ffffff" stroke-width="1.5"/>
+</svg>
