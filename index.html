@@ -191,3 +191,129 @@
       </div>
     </section>
 
+    <!-- ==================== GAMEPLAY HUD ==================== -->
+    <div id="hud-overlay" class="hud-overlay" aria-label="Gameplay HUD">
+      <!-- TOP BAR -->
+      <header class="hud-top">
+        <div class="hud-top-left glass-bar">
+          <span class="hud-level-name" id="hud-level-title">LVL 01 — THE FIRST BLOOM</span>
+          <span class="diff-badge" id="hud-diff-badge">EASY</span>
+          <span class="hud-score mono" id="hud-score-val">SCORE: 0</span>
+        </div>
+
+        <div class="hud-guide-banner" id="hud-guide-banner">
+          <span id="hud-guide-text">Move stylus to the pulsing golden point and press SPACE to trace.</span>
+        </div>
+
+        <div class="hud-top-right glass-bar">
+          <button id="hud-btn-sound" class="hud-icon-btn" title="Toggle Sound">🔊</button>
+          <button id="hud-btn-help" class="hud-icon-btn" title="How to Play">?</button>
+          <button id="hud-btn-restart" class="hud-icon-btn" title="Restart Level (R)">↻ Restart</button>
+          <button id="hud-btn-pause" class="hud-icon-btn" title="Pause (P)">⏸ Pause</button>
+        </div>
+      </header>
+
+      <!-- LEFT PANEL: BLUEPRINT & PANTOGRAPH -->
+      <aside class="hud-left glass-bar" aria-label="Blueprint and Pantograph">
+        <div class="panel-title">PRESSED-FLORA PANTOGRAPH</div>
+        <div id="hud-bp-selector" class="bp-selector"></div>
+
+        <div class="mini-preview-box">
+          <div class="readout-row">
+            <span class="r-label">SPECIMEN</span>
+            <span class="r-val" id="hud-bp-species">Rose</span>
+          </div>
+          <div class="readout-row">
+            <span class="r-label">REF POINT</span>
+            <span class="r-val mono" id="hud-ref-point">1 / 10</span>
+          </div>
+          <div class="readout-row">
+            <span class="r-label">COMPLETION</span>
+            <span class="r-val mono" id="hud-bp-pct">0%</span>
+          </div>
+          <div class="readout-row">
+            <span class="r-label">STATUS</span>
+            <span class="status-pill" id="hud-panto-status">READY</span>
+          </div>
+        </div>
+
+        <div class="ctrl-mini-grid">
+          <button class="mini-btn" id="hud-btn-scale-dn" title="Decrease Scale (S)">Scale − (S)</button>
+          <button class="mini-btn" id="hud-btn-scale-up" title="Increase Scale (W)">Scale + (W)</button>
+          <button class="mini-btn" id="hud-btn-ang-dn" title="Adjust Angle (A)">Angle − (A)</button>
+          <button class="mini-btn" id="hud-btn-ang-up" title="Adjust Angle (D)">Angle + (D)</button>
+          <button class="mini-btn wide" id="hud-btn-prev-pt" title="Switch Reference Point (Q)">⇄ Next Ref Point (Q)</button>
+        </div>
+
+        <button id="hud-btn-trace" class="btn btn-trace">
+          <span>✒ TRACE POINT</span>
+          <kbd>SPACE</kbd>
+        </button>
+      </aside>
+
+      <!-- RIGHT PANEL: CRYSTAL & RESOURCES -->
+      <aside class="hud-right glass-bar" aria-label="Crystal Balance and Resources">
+        <div class="panel-title">CRYSTAL &amp; RESOURCES</div>
+
+        <div class="res-block">
+          <div class="res-head"><span>⚡ Pantograph Energy</span><span class="mono" id="res-energy-val">100%</span></div>
+          <div class="meter-track"><div class="meter-fill energy" id="res-energy-bar" style="width:100%"></div></div>
+        </div>
+        <div class="res-block">
+          <div class="res-head"><span>✒ Floral Ink</span><span class="mono" id="res-ink-val">100%</span></div>
+          <div class="meter-track"><div class="meter-fill ink" id="res-ink-bar" style="width:100%"></div></div>
+        </div>
+        <div class="res-block">
+          <div class="res-head"><span>💎 Crystal Stability</span><span class="mono" id="res-crystal-val">100%</span></div>
+          <div class="meter-track"><div class="meter-fill crystal" id="res-crystal-bar" style="width:100%"></div></div>
+        </div>
+        <div class="res-block">
+          <div class="res-head"><span>🛡 Spore Resistance</span><span class="mono" id="res-resist-val">100%</span></div>
+          <div class="meter-track"><div class="meter-fill resist" id="res-resist-bar" style="width:100%"></div></div>
+        </div>
+
+        <div class="sub-divider"></div>
+
+        <div class="balance-controls">
+          <div class="readout-row">
+            <span class="r-label">BALANCE BEAM</span>
+            <span class="r-val mono" id="hud-beam-angle">0.0°</span>
+          </div>
+          <div class="beam-btn-row">
+            <button class="mini-btn" id="hud-btn-tilt-l">⟲ Tilt L</button>
+            <button class="mini-btn" id="hud-btn-stabilize" title="Stabilize / Interact (E)">⚖ Pulse (E)</button>
+            <button class="mini-btn" id="hud-btn-tilt-r">Tilt R ⟳</button>
+          </div>
+        </div>
+
+        <div class="contam-box" id="hud-contam-box">
+          <span class="r-label">CONTAMINATION</span>
+          <strong id="hud-contam-status">CLEAR AIR</strong>
+        </div>
+      </aside>
+
+      <!-- BOTTOM BAR -->
+      <footer class="hud-bottom glass-bar">
+        <div class="b-stat">
+          <span class="b-label">SCALE RATIO</span>
+          <span class="b-val mono" id="hud-scale-val">2.0x / 2.0x</span>
+        </div>
+        <div class="b-stat">
+          <span class="b-label">TRACING ACCURACY</span>
+          <span class="b-val mono" id="hud-accuracy-val">100%</span>
+        </div>
+        <div class="b-stat">
+          <span class="b-label">SPORE INTENSITY</span>
+          <span class="b-val mono" id="hud-spore-val">0% · CALM</span>
+        </div>
+        <div class="b-stat">
+          <span class="b-label">WALLS PROGRESS</span>
+          <span class="b-val mono" id="hud-wall-prog">0 / 1 BLOOMED</span>
+        </div>
+        <div class="b-stat right">
+          <span class="b-label" id="hud-timer-label">ELAPSED</span>
+          <span class="b-val mono timer-val" id="hud-timer-val">00:00</span>
+        </div>
+      </footer>
+    </div>
+
