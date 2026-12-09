@@ -1321,3 +1321,316 @@ class SporeSystem {
  * 12. LevelManager
  * Defines all 10 unique botanical conservatory levels & saves progress
  * ============================================================================ */
+class LevelManager {
+  constructor() {
+    this.levels = this._buildLevels();
+    this.progress = this._loadProgress();
+  }
+
+  _defaultProgress() {
+    return { unlockedUpTo: 1, results: {} };
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+      if (!raw) return this._defaultProgress();
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedUpTo: clamp(parsed.unlockedUpTo || 1, 1, 10),
+        results: parsed.results || {}
+      };
+    } catch (_) {
+      return this._defaultProgress();
+    }
+  }
+
+  saveProgress() {
+    try {
+      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.progress));
+    } catch (_) {}
+  }
+
+  resetProgress() {
+    this.progress = this._defaultProgress();
+    this.saveProgress();
+  }
+
+  recordCompletion(levelNum, stars, score, elapsed) {
+    const prev = this.progress.results[levelNum];
+    this.progress.results[levelNum] = {
+      stars: Math.max(stars, prev?.stars || 0),
+      score: Math.max(score, prev?.score || 0),
+      bestTime: prev ? Math.min(elapsed, prev.bestTime) : elapsed
+    };
+    if (levelNum >= this.progress.unlockedUpTo && levelNum < 10) {
+      this.progress.unlockedUpTo = levelNum + 1;
+    }
+    this.saveProgress();
+  }
+
+  getLevel(num) {
+    return this.levels.find((l) => l.num === num) || this.levels[0];
+  }
+
+  _buildLevels() {
+    return [
+      // LEVEL 1 – THE FIRST BLOOM
+      {
+        num: 1,
+        name: "THE FIRST BLOOM",
+        difficulty: "Easy",
+        speciesSummary: "Rose",
+        palette: { top: "#113726", mid: "#286649", bot: "#0e241a" },
+        spores: { enabled: false },
+        resources: { energy: 100, ink: 100, resist: 100, enablePickups: false },
+        timeLimit: 0,
+        hint: "Move stylus with Arrow Keys or Mouse Drag to each pulsing point and press SPACE to trace the Rose!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Rose", targetScale: 2.0, targetAngle: 0, petalColor: "#f27da4", accentColor: "#ffda7d" },
+            pantograph: { id: "P1", miniX: 350, miniY: 470, wallX: 675, wallY: 255, initialScale: 2.0, initialAngle: 0 },
+            beam: { id: "BEAM-1", x: 675, y: 520, sensitivity: 0, stableMode: true }
+          }
+        ]
+      },
+
+      // LEVEL 2 – THE ART OF SCALE
+      {
+        num: 2,
+        name: "THE ART OF SCALE",
+        difficulty: "Easy",
+        speciesSummary: "Lily",
+        palette: { top: "#153d30", mid: "#2e7359", bot: "#102820" },
+        spores: { enabled: false },
+        resources: { energy: 100, ink: 100, resist: 100, enablePickups: false },
+        timeLimit: 0,
+        hint: "Press W / S to adjust scale to 2.5x before tracing the Lily onto the wall, and keep the crystal near center!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Lily", targetScale: 2.5, targetAngle: 0, petalColor: "#f5c2d7", accentColor: "#f29b4b" },
+            pantograph: { id: "P1", miniX: 340, miniY: 470, wallX: 675, wallY: 255, initialScale: 1.7, initialAngle: 0 },
+            beam: { id: "BEAM-1", x: 675, y: 525, sensitivity: 0.25, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 3 – THE FRAGILE CRYSTAL
+      {
+        num: 3,
+        name: "THE FRAGILE CRYSTAL",
+        difficulty: "Easy",
+        speciesSummary: "Sunflower",
+        palette: { top: "#1a3b24", mid: "#356e43", bot: "#112416" },
+        spores: { enabled: false },
+        resources: { energy: 100, ink: 90, resist: 100, enablePickups: true },
+        timeLimit: 0,
+        hint: "Keep the crystal centered by dragging the balance beam (or pressing E / Tilt buttons) while tracing the Sunflower!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Sunflower", targetScale: 2.2, targetAngle: 0, petalColor: "#ffca3a", accentColor: "#633f24" },
+            pantograph: { id: "P1", miniX: 340, miniY: 470, wallX: 675, wallY: 255, initialScale: 1.8, initialAngle: 0 },
+            beam: { id: "BEAM-1", x: 675, y: 525, sensitivity: 0.68, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 4 – SPORE GARDEN
+      {
+        num: 4,
+        name: "SPORE GARDEN",
+        difficulty: "Easy - Medium",
+        speciesSummary: "Orchid",
+        palette: { top: "#1b2e33", mid: "#2d595c", bot: "#0f1e21" },
+        spores: { enabled: true, baseIntensity: 0.12, waveAmplitude: 0.68, waveSpeed: 0.42 },
+        resources: { energy: 100, ink: 92, resist: 100, enablePickups: true },
+        timeLimit: 0,
+        hint: "Watch for SPORE WARNINGS! Wait for SAFE AIRFLOW before stamping points to preserve accuracy and ink.",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Orchid", targetScale: 2.3, targetAngle: 0, petalColor: "#b597e8", accentColor: "#f27da4" },
+            pantograph: { id: "P1", miniX: 340, miniY: 470, wallX: 675, wallY: 255, initialScale: 2.0, initialAngle: 0 },
+            beam: { id: "BEAM-1", x: 675, y: 525, sensitivity: 0.72, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 5 – DOUBLE BLOOM
+      {
+        num: 5,
+        name: "DOUBLE BLOOM",
+        difficulty: "Medium",
+        speciesSummary: "Tulip & Hibiscus",
+        palette: { top: "#1e3628", mid: "#366348", bot: "#101f16" },
+        spores: { enabled: true, baseIntensity: 0.15, waveAmplitude: 0.58, waveSpeed: 0.48 },
+        resources: { energy: 95, ink: 85, resist: 100, enablePickups: true },
+        timeLimit: 0,
+        hint: "Complete both Tulip (2.0x) and Hibiscus (2.4x) walls! Click a wall/card or press TAB to switch stations; collect Ink Vials!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Tulip", targetScale: 2.0, targetAngle: 0, petalColor: "#f26b8a", accentColor: "#ffda7d" },
+            pantograph: { id: "P1", miniX: 335, miniY: 465, wallX: 465, wallY: 245, initialScale: 1.7, initialAngle: 0 },
+            beam: { id: "BEAM-1", x: 640, y: 525, sensitivity: 0.78, stableMode: false }
+          },
+          {
+            id: "S2",
+            blueprint: { id: "BP2", species: "Hibiscus", targetScale: 2.4, targetAngle: 0, petalColor: "#ff758f", accentColor: "#ffe082" },
+            pantograph: { id: "P2", miniX: 935, miniY: 465, wallX: 815, wallY: 245, initialScale: 2.0, initialAngle: 0 },
+            beam: null // Shares central crystal beam on Level 5
+          }
+        ]
+      },
+
+      // LEVEL 6 – THE COMPLEX PANTOGRAPH
+      {
+        num: 6,
+        name: "THE COMPLEX PANTOGRAPH",
+        difficulty: "Medium",
+        speciesSummary: "Fern",
+        palette: { top: "#132e22", mid: "#285e45", bot: "#0a1c14" },
+        spores: { enabled: true, baseIntensity: 0.18, waveAmplitude: 0.65, waveSpeed: 0.55 },
+        resources: { energy: 95, ink: 90, resist: 95, enablePickups: true },
+        timeLimit: 0,
+        hint: "Pantograph arm angle is skewed! Use A / D to align Angle to 0° AND W / S to set Scale to 2.6x before tracing the Fern.",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Fern", targetScale: 2.6, targetAngle: 0, petalColor: "#4cd98d", accentColor: "#a9e8b8" },
+            pantograph: { id: "P1", miniX: 340, miniY: 470, wallX: 675, wallY: 255, initialScale: 1.9, initialAngle: 12 },
+            beam: { id: "BEAM-1", x: 675, y: 525, sensitivity: 0.88, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 7 – THE GRAND CONSERVATORY
+      {
+        num: 7,
+        name: "THE GRAND CONSERVATORY",
+        difficulty: "Medium - Hard",
+        speciesSummary: "Lotus, Wildflower & Rose",
+        palette: { top: "#152b38", mid: "#2d5769", bot: "#0d1b24" },
+        spores: { enabled: true, baseIntensity: 0.22, waveAmplitude: 0.68, waveSpeed: 0.58 },
+        resources: { energy: 90, ink: 88, resist: 95, enablePickups: true },
+        timeLimit: 0,
+        hint: "Restore all 3 botanical specimens across the Grand Conservatory! Watch ink & collect conservatory ampoules.",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Lotus", targetScale: 1.9, targetAngle: 0, petalColor: "#ffa6c9", accentColor: "#ffda7d" },
+            pantograph: { id: "P1", miniX: 335, miniY: 465, wallX: 390, wallY: 240, initialScale: 2.2, initialAngle: -8 },
+            beam: { id: "BEAM-1", x: 640, y: 525, sensitivity: 0.92, stableMode: false }
+          },
+          {
+            id: "S2",
+            blueprint: { id: "BP2", species: "Wildflower", targetScale: 2.1, targetAngle: 0, petalColor: "#b597e8", accentColor: "#ffda7d" },
+            pantograph: { id: "P2", miniX: 640, miniY: 420, wallX: 640, wallY: 240, initialScale: 1.6, initialAngle: 6 },
+            beam: null
+          },
+          {
+            id: "S3",
+            blueprint: { id: "BP3", species: "Rose", targetScale: 1.8, targetAngle: 0, petalColor: "#f27da4", accentColor: "#ffda7d" },
+            pantograph: { id: "P3", miniX: 945, miniY: 465, wallX: 890, wallY: 240, initialScale: 2.3, initialAngle: 0 },
+            beam: null
+          }
+        ]
+      },
+
+      // LEVEL 8 – DUAL PANTOGRAPH NETWORK
+      {
+        num: 8,
+        name: "DUAL PANTOGRAPH NETWORK",
+        difficulty: "Hard",
+        speciesSummary: "Hibiscus & Orchid",
+        palette: { top: "#20223b", mid: "#3a456e", bot: "#111424" },
+        spores: { enabled: true, baseIntensity: 0.24, waveAmplitude: 0.72, waveSpeed: 0.64 },
+        resources: { energy: 90, ink: 85, resist: 90, enablePickups: true },
+        timeLimit: 0,
+        hint: "Two separate Pantograph Networks & TWO Crystal Beams! Switch stations with TAB and keep both crystals balanced!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Hibiscus", targetScale: 2.0, targetAngle: 0, petalColor: "#ff758f", accentColor: "#ffe082" },
+            pantograph: { id: "P1", miniX: 335, miniY: 465, wallX: 460, wallY: 240, initialScale: 1.6, initialAngle: -10 },
+            beam: { id: "BEAM-1", x: 460, y: 525, sensitivity: 0.95, stableMode: false }
+          },
+          {
+            id: "S2",
+            blueprint: { id: "BP2", species: "Orchid", targetScale: 2.5, targetAngle: 0, petalColor: "#b597e8", accentColor: "#f27da4" },
+            pantograph: { id: "P2", miniX: 945, miniY: 465, wallX: 820, wallY: 240, initialScale: 1.9, initialAngle: 10 },
+            beam: { id: "BEAM-2", x: 820, y: 525, sensitivity: 0.98, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 9 – THE SPORE STORM
+      {
+        num: 9,
+        name: "THE SPORE STORM",
+        difficulty: "Very Hard",
+        speciesSummary: "Botanical Vine & Sunflower",
+        palette: { top: "#241936", mid: "#422b59", bot: "#120d1c" },
+        spores: { enabled: true, baseIntensity: 0.3, waveAmplitude: 0.7, waveSpeed: 0.72 },
+        resources: { energy: 85, ink: 82, resist: 85, enablePickups: true },
+        timeLimit: 180,
+        hint: "SPORE STORM (180s)! Collect botanical filters & ink vials while balancing unstable beams and timing safe tracing windows!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Botanical Vine", targetScale: 2.2, targetAngle: 0, petalColor: "#6be39f", accentColor: "#f27da4" },
+            pantograph: { id: "P1", miniX: 335, miniY: 465, wallX: 460, wallY: 240, initialScale: 1.7, initialAngle: 12 },
+            beam: { id: "BEAM-1", x: 460, y: 525, sensitivity: 1.12, stableMode: false }
+          },
+          {
+            id: "S2",
+            blueprint: { id: "BP2", species: "Sunflower", targetScale: 2.4, targetAngle: 0, petalColor: "#ffca3a", accentColor: "#633f24" },
+            pantograph: { id: "P2", miniX: 945, miniY: 465, wallX: 820, wallY: 240, initialScale: 2.8, initialAngle: -10 },
+            beam: { id: "BEAM-2", x: 820, y: 525, sensitivity: 1.15, stableMode: false }
+          }
+        ]
+      },
+
+      // LEVEL 10 – THE ULTIMATE HERBARIUM
+      {
+        num: 10,
+        name: "THE ULTIMATE HERBARIUM",
+        difficulty: "Expert",
+        speciesSummary: "Botanical Vine, Orchid & Lotus",
+        palette: { top: "#102820", mid: "#285c49", bot: "#171429" },
+        spores: { enabled: true, baseIntensity: 0.28, waveAmplitude: 0.72, waveSpeed: 0.76 },
+        resources: { energy: 88, ink: 85, resist: 88, enablePickups: true },
+        timeLimit: 240,
+        hint: "FINALE (240s): Complete all 3 pantograph networks across 3 walls & 3 crystal beams to restore the entire conservatory!",
+        stations: [
+          {
+            id: "S1",
+            blueprint: { id: "BP1", species: "Botanical Vine", targetScale: 1.8, targetAngle: 0, petalColor: "#6be39f", accentColor: "#f27da4" },
+            pantograph: { id: "P1", miniX: 335, miniY: 465, wallX: 385, wallY: 235, initialScale: 2.4, initialAngle: -10 },
+            beam: { id: "BEAM-1", x: 385, y: 525, sensitivity: 1.15, stableMode: false }
+          },
+          {
+            id: "S2",
+            blueprint: { id: "BP2", species: "Orchid", targetScale: 2.1, targetAngle: 0, petalColor: "#b597e8", accentColor: "#f27da4" },
+            pantograph: { id: "P2", miniX: 640, miniY: 410, wallX: 640, wallY: 235, initialScale: 1.6, initialAngle: 9 },
+            beam: { id: "BEAM-2", x: 640, y: 525, sensitivity: 1.18, stableMode: false }
+          },
+          {
+            id: "S3",
+            blueprint: { id: "BP3", species: "Lotus", targetScale: 2.0, targetAngle: 0, petalColor: "#ffa6c9", accentColor: "#ffda7d" },
+            pantograph: { id: "P3", miniX: 945, miniY: 465, wallX: 895, wallY: 235, initialScale: 2.6, initialAngle: 12 },
+            beam: { id: "BEAM-3", x: 895, y: 525, sensitivity: 1.15, stableMode: false }
+          }
+        ]
+      }
+    ];
+  }
+}
+
+/* ============================================================================
+ * 13. HUDManager
+ * Updates Top, Left, Right, and Bottom botanical HUD readouts & buttons
+ * ============================================================================ */
