@@ -1810,3 +1810,441 @@ class HUDManager {
  * 14. GameManager
  * Coordinates Canvas rendering, 60fps loop, 8-chapter tutorial, inputs & state
  * ============================================================================ */
+class GameManager {
+  constructor() {
+    this.canvas = document.getElementById("game-canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.audio = new AudioManager();
+    this.environment = new BotanicalEnvironment();
+    this.levelManager = new LevelManager();
+    this.hud = new HUDManager(this);
+
+    this.state = "menu"; // menu, levels, tutorial, settings, credits, playing, paused, win, victory, gameover
+    this.returnScreen = "menu";
+    this.viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
+    this.currentLevelNum = 1;
+    this.currentLevelCfg = null;
+    this.stations = [];
+    this.beams = [];
+    this.resources = new ResourceManager();
+    this.spores = new SporeSystem();
+    this.activeStationIdx = 0;
+    this.elapsedTime = 0;
+    this.liveScore = 0;
+    this.globalTime = 0;
+
+    // Input state
+    this.keys = new Set();
+    this.dragMode = null; // "stylus" | "beam"
+    this.dragBeam = null;
+
+    // Tutorial state (8 chapters)
+    this.tutorialChapter = 0;
+    this.tutScale = 2.0;
+    this.tutTraced = [false, false, false, false];
+    this.tutBeamAngle = 0.08;
+    this.tutCrystalPos = 25;
+    this.tutCrystalVel = 0;
+
+    this._bindEvents();
+    this._bindUI();
+    this._resize();
+    window.addEventListener("resize", () => this._resize());
+    this._refreshMenuSummary();
+
+    this.lastTs = performance.now();
+    requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  _resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.floor(window.innerWidth * dpr);
+    this.canvas.height = Math.floor(window.innerHeight * dpr);
+    const sx = this.canvas.width / LOGICAL_WIDTH;
+    const sy = this.canvas.height / LOGICAL_HEIGHT;
+    const scale = Math.min(sx, sy);
+    this.viewTransform = {
+      scale,
+      offsetX: (this.canvas.width - LOGICAL_WIDTH * scale) * 0.5,
+      offsetY: (this.canvas.height - LOGICAL_HEIGHT * scale) * 0.5
+    };
+  }
+
+  _toLogical(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const px = (clientX - rect.left) * (this.canvas.width / rect.width);
+    const py = (clientY - rect.top) * (this.canvas.height / rect.height);
+    return {
+      x: (px - this.viewTransform.offsetX) / this.viewTransform.scale,
+      y: (py - this.viewTransform.offsetY) / this.viewTransform.scale
+    };
+  }
+
+  _bindEvents() {
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (this.state === "playing") e.preventDefault();
+      }
+      this.keys.add(e.code);
+      this._handleKeyDown(e.code);
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.code);
+    });
+
+    this.canvas.addEventListener("mousedown", (e) => {
+      if (this.state !== "playing") return;
+      const pt = this._toLogical(e.clientX, e.clientY);
+
+      // 1. Check resource pickups
+      const picked = this.resources.collectAt(pt.x, pt.y);
+      if (picked) {
+        this.audio.playResourceCollect();
+        return;
+      }
+
+      // 2. Check balance beam drag
+      for (const b of this.beams) {
+        if (b.containsHandle(pt.x, pt.y) && !b.stableMode) {
+          this.dragMode = "beam";
+          this.dragBeam = b;
+          return;
+        }
+      }
+
+      // 3. Check clicking on another station's miniature card or wall to select it
+      for (let i = 0; i < this.stations.length; i++) {
+        const s = this.stations[i];
+        const onMini = Math.abs(pt.x - s.pantograph.miniX) <= 58 && Math.abs(pt.y - s.pantograph.miniY) <= 58;
+        const onWall = Math.abs(pt.x - s.pantograph.wallX) <= 125 && Math.abs(pt.y - s.pantograph.wallY) <= 120;
+        if (onMini || onWall) {
+          this.activeStationIdx = i;
+          if (onMini) {
+            s.pantograph.setStylusWorld(pt.x, pt.y);
+            this.dragMode = "stylus";
+          } else {
+            this.audio.playClick();
+          }
+          return;
+        }
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (this.state !== "playing" || !this.dragMode) return;
+      const pt = this._toLogical(e.clientX, e.clientY);
+      if (this.dragMode === "stylus") {
+        const st = this.getActiveStation();
+        if (st) st.pantograph.setStylusWorld(pt.x, pt.y);
+      } else if (this.dragMode === "beam" && this.dragBeam) {
+        const targetAng = clamp((pt.x - this.dragBeam.x) * 0.004, -this.dragBeam.maxAngle, this.dragBeam.maxAngle);
+        this.dragBeam.angle = targetAng;
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      this.dragMode = null;
+      this.dragBeam = null;
+    });
+  }
+
+  _bindUI() {
+    document.getElementById("btn-start-game").onclick = () => {
+      this.audio.playClick();
+      this.startLevel(this.levelManager.progress.unlockedUpTo || 1);
+    };
+    document.getElementById("btn-level-select").onclick = () => {
+      this.audio.playClick();
+      this.openLevelSelect();
+    };
+    document.getElementById("btn-levels-back").onclick = () => {
+      this.audio.playClick();
+      this.showScreen("menu");
+    };
+    document.getElementById("btn-how-to-play").onclick = () => {
+      this.audio.playClick();
+      this.openTutorial(false);
+    };
+    document.getElementById("btn-settings").onclick = () => {
+      this.audio.playClick();
+      this.returnScreen = "menu";
+      this.showScreen("settings");
+    };
+    document.getElementById("btn-settings-close").onclick = () => {
+      this.audio.playClick();
+      this.showScreen(this.returnScreen);
+    };
+    document.getElementById("btn-credits").onclick = () => {
+      this.audio.playClick();
+      this.showScreen("credits");
+    };
+    document.getElementById("btn-credits-close").onclick = () => {
+      this.audio.playClick();
+      this.showScreen("menu");
+    };
+    document.getElementById("btn-menu-sound").onclick = () => this.toggleMute();
+
+    // Settings
+    document.getElementById("btn-set-mute").onclick = () => this.toggleMute();
+    document.getElementById("range-master-vol").oninput = (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("val-master-vol").textContent = `${v}%`;
+      this.audio.setVolumes({ master: v / 100 });
+    };
+    document.getElementById("range-sfx-vol").oninput = (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("val-sfx-vol").textContent = `${v}%`;
+      this.audio.setVolumes({ sfx: v / 100 });
+    };
+    document.getElementById("range-amb-vol").oninput = (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("val-amb-vol").textContent = `${v}%`;
+      this.audio.setVolumes({ ambient: v / 100 });
+    };
+    document.getElementById("btn-reset-progress").onclick = () => {
+      this.audio.playClick();
+      this.levelManager.resetProgress();
+      this._refreshMenuSummary();
+      document.getElementById("btn-reset-progress").textContent = "RESET DONE ✓";
+      setTimeout(() => {
+        document.getElementById("btn-reset-progress").textContent = "RESET SAVE";
+      }, 1500);
+    };
+
+    // Tutorial nav
+    document.getElementById("btn-tut-prev").onclick = () => {
+      this.audio.playClick();
+      this.setTutorialChapter(this.tutorialChapter - 1);
+    };
+    document.getElementById("btn-tut-next").onclick = () => {
+      this.audio.playClick();
+      this.setTutorialChapter(this.tutorialChapter + 1);
+    };
+    document.getElementById("btn-tutorial-skip").onclick = () => {
+      this.audio.playClick();
+      this.startLevel(this.levelManager.progress.unlockedUpTo || 1);
+    };
+    document.getElementById("btn-tut-play").onclick = () => {
+      this.audio.playClick();
+      this.startLevel(this.levelManager.progress.unlockedUpTo || 1);
+    };
+    document.getElementById("btn-tutorial-close").onclick = () => {
+      this.audio.playClick();
+      this.showScreen(this.returnScreen);
+    };
+
+    // Pause / Win / Victory / GameOver
+    document.getElementById("btn-pause-resume").onclick = () => {
+      this.audio.playClick();
+      this.togglePause();
+    };
+    document.getElementById("btn-pause-restart").onclick = () => {
+      this.audio.playClick();
+      this.restartLevel();
+    };
+    document.getElementById("btn-pause-help").onclick = () => {
+      this.audio.playClick();
+      this.openTutorial(true);
+    };
+    document.getElementById("btn-pause-settings").onclick = () => {
+      this.audio.playClick();
+      this.returnScreen = "paused";
+      this.showScreen("settings");
+    };
+    document.getElementById("btn-pause-menu").onclick = () => {
+      this.audio.playClick();
+      this.returnToMenu();
+    };
+
+    document.getElementById("btn-win-replay").onclick = () => {
+      this.audio.playClick();
+      this.restartLevel();
+    };
+    document.getElementById("btn-win-menu").onclick = () => {
+      this.audio.playClick();
+      this.returnToMenu();
+    };
+    document.getElementById("btn-win-next").onclick = () => {
+      this.audio.playClick();
+      if (this.currentLevelNum < 10) this.startLevel(this.currentLevelNum + 1);
+      else this.showScreen("victory");
+    };
+
+    document.getElementById("btn-victory-levels").onclick = () => {
+      this.audio.playClick();
+      this.openLevelSelect();
+    };
+    document.getElementById("btn-victory-menu").onclick = () => {
+      this.audio.playClick();
+      this.returnToMenu();
+    };
+
+    document.getElementById("btn-gameover-retry").onclick = () => {
+      this.audio.playClick();
+      this.restartLevel();
+    };
+    document.getElementById("btn-gameover-menu").onclick = () => {
+      this.audio.playClick();
+      this.returnToMenu();
+    };
+  }
+
+  toggleMute() {
+    this.audio.init();
+    this.audio.setMuted(!this.audio.muted);
+    const label = this.audio.muted ? "OFF" : "ON";
+    const icon = this.audio.muted ? "🔇" : "🔊";
+    document.getElementById("menu-sound-label").textContent = label;
+    document.getElementById("menu-sound-icon").textContent = icon;
+    document.getElementById("btn-set-mute").textContent = `SOUND: ${label}`;
+    document.getElementById("hud-btn-sound").textContent = icon;
+  }
+
+  showScreen(name) {
+    const map = {
+      menu: "screen-menu",
+      levels: "screen-levels",
+      tutorial: "screen-tutorial",
+      settings: "screen-settings",
+      credits: "screen-credits",
+      paused: "screen-pause",
+      win: "screen-win",
+      victory: "screen-victory",
+      gameover: "screen-gameover"
+    };
+    Object.values(map).forEach((id) => document.getElementById(id).classList.remove("active"));
+    if (map[name]) document.getElementById(map[name]).classList.add("active");
+    this.hud.show(["playing", "paused", "win", "gameover"].includes(name));
+    this.state = name;
+  }
+
+  _refreshMenuSummary() {
+    const p = this.levelManager.progress;
+    const done = Object.keys(p.results).length;
+    let stars = 0;
+    let score = 0;
+    Object.values(p.results).forEach((r) => {
+      stars += r.stars || 0;
+      score += r.score || 0;
+    });
+    document.getElementById("menu-progress-val").textContent = `${done} / 10`;
+    document.getElementById("menu-stars-val").textContent = `${stars} / 30 ★`;
+    document.getElementById("menu-score-val").textContent = score.toLocaleString();
+    document.getElementById("btn-start-sub").textContent =
+      done > 0 ? `Continue Level ${p.unlockedUpTo}` : "Begin Level 1";
+  }
+
+  openLevelSelect() {
+    const grid = document.getElementById("levels-grid");
+    grid.innerHTML = "";
+    const p = this.levelManager.progress;
+    this.levelManager.levels.forEach((lvl) => {
+      const unlocked = lvl.num <= p.unlockedUpTo;
+      const res = p.results[lvl.num];
+      const card = document.createElement("button");
+      card.className = `level-card${unlocked ? "" : " locked"}${res ? " completed" : ""}`;
+      const starStr = res ? "★".repeat(res.stars) + "☆".repeat(3 - res.stars) : "☆☆☆";
+      const badge = res ? `<span class="lc-status done">✓ BLOOMED</span>` : unlocked ? `<span class="lc-status">OPEN</span>` : `<span class="lc-status">🔒 LOCKED</span>`;
+      card.innerHTML = `
+        <div class="lc-top"><span class="lc-num">WING ${String(lvl.num).padStart(2, "0")}</span>${badge}</div>
+        <div class="lc-name">${lvl.name}</div>
+        <div class="lc-species">❀ ${lvl.speciesSummary}</div>
+        <div class="lc-diff">${lvl.difficulty}</div>
+        <div class="lc-stars">${starStr}</div>
+        <div class="lc-meta"><span>${res ? `Score: ${res.score}` : "Unrestored"}</span><span>${res ? `${Math.round(res.bestTime)}s` : "--"}</span></div>
+      `;
+      if (unlocked) {
+        card.onclick = () => {
+          this.audio.playClick();
+          this.startLevel(lvl.num);
+        };
+      }
+      grid.appendChild(card);
+    });
+    this.showScreen("levels");
+  }
+
+  /* ==================== 8-CHAPTER INTERACTIVE TUTORIAL ==================== */
+  openTutorial(fromPause) {
+    this.returnScreen = fromPause ? "paused" : "menu";
+    const chapters = this._getTutorialChapters();
+    const tabsEl = document.getElementById("tutorial-tabs");
+    const dotsEl = document.getElementById("tut-dots");
+    tabsEl.innerHTML = "";
+    dotsEl.innerHTML = "";
+
+    chapters.forEach((ch, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "tut-tab";
+      btn.textContent = ch.tab;
+      btn.onclick = () => {
+        this.audio.playClick();
+        this.setTutorialChapter(idx);
+      };
+      tabsEl.appendChild(btn);
+
+      const dot = document.createElement("div");
+      dot.className = "tut-dot";
+      dot.onclick = () => this.setTutorialChapter(idx);
+      dotsEl.appendChild(dot);
+    });
+
+    this.setTutorialChapter(0);
+    this.showScreen("tutorial");
+  }
+
+  _getTutorialChapters() {
+    return [
+      {
+        tab: "1. Objective",
+        html: `<h3>Chapter 1: Game Objective</h3>
+          <p>Welcome to the Grand Botanical Conservatory! Your task is to enlarge delicate pressed-flora blueprints onto towering plaster walls using brass pantograph linkages.</p>
+          <ul>
+            <li>Trace miniature flora patterns onto every botanical wall at the exact target scale.</li>
+            <li>Simultaneously keep fragile resonant crystals balanced at the center of tilting beams.</li>
+            <li>Conserve ink, energy, and resistance during drifting spore waves.</li>
+          </ul>`
+      },
+      {
+        tab: "2. Pantograph",
+        html: `<h3>Chapter 2: Pantograph Mechanism</h3>
+          <p>A pantograph uses hinged 4-bar brass arms to mechanically scale every motion of your tracing stylus onto the giant wall.</p>
+          <ul>
+            <li><strong>Scale Enlargement (W / S):</strong> Changes the enlargement multiplier (e.g. 1.5x to 3.0x).</li>
+            <li><strong>Arm Angle Trim (A / D):</strong> Rotates linkage alignment so the enlarged nib matches the wall outline.</li>
+            <li>Try the live enlargement slider on the right to see a miniature flower scale onto the wall!</li>
+          </ul>`,
+        demo: "pantograph"
+      },
+      {
+        tab: "3. Tracing",
+        html: `<h3>Chapter 3: Blueprint Tracing</h3>
+          <p>Each miniature specimen contains numbered <strong>Reference Points</strong>.</p>
+          <ul>
+            <li>Move the stylus with <code>Arrow Keys</code> or <code>Mouse Drag</code> onto the pulsing golden reference node.</li>
+            <li>Press <code>SPACE</code> to stamp that point onto the wall; press <code>Q</code> to jump to the next node.</li>
+            <li>Inaccurate points (amber) can be re-traced after aligning scale/angle!</li>
+          </ul>`,
+        demo: "tracing"
+      },
+      {
+        tab: "4. Crystal",
+        html: `<h3>Chapter 4: Crystal Balancing</h3>
+          <p>A fragile azure crystal rests atop a tilting mahogany balance beam.</p>
+          <ul>
+            <li>Gravity slides the crystal whenever the beam tilts away from 0°.</li>
+            <li><strong>Mouse Drag</strong> on the beam (or click Tilt buttons / press <code>E</code>) to guide the crystal back to the green central safe zone.</li>
+            <li>If the crystal slides off either edge, it shatters and the level fails!</li>
+          </ul>`,
+        demo: "crystal"
+      },
+      {
+        tab: "5. Resources",
+        html: `<h3>Chapter 5: Resource Management</h3>
+          <p>Monitor four vital conservatory gauges on the right HUD:</p>
+          <ul>
+            <li><strong>Pantograph Energy:</strong> Powers scale/angle adjustments &amp; beam stabilizer pulses. Recharges gently in clear air.</li>
+            <li><strong>Floral Ink:</strong> Spent when stamping wall points (costs more during spore contamination!).</li>
+            <li><strong>Crystal Stability &amp; Spore Resistance:</strong> Keep crystals centered and avoid reckless tracing in spore clouds.</li>
