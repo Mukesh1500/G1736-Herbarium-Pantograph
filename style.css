@@ -818,3 +818,264 @@ kbd {
 
 .status-pill {
   font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(104, 225, 253, 0.18);
+  color: var(--crystal-blue);
+}
+
+.status-pill.warn {
+  background: rgba(242, 125, 164, 0.2);
+  color: var(--floral-pink);
+}
+
+.status-pill.done {
+  background: rgba(130, 245, 165, 0.2);
+  color: #82f5a5;
+}
+
+.ctrl-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.mini-btn {
+  padding: 6px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(169, 199, 178, 0.24);
+  background: rgba(22, 56, 41, 0.85);
+  color: var(--cream);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  border-color: var(--sun-gold);
+  background: rgba(34, 82, 60, 0.95);
+}
+
+.mini-btn.wide {
+  grid-column: span 2;
+}
+
+.btn-trace {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 12px;
+  background: linear-gradient(135deg, rgba(212, 92, 134, 0.92), rgba(146, 51, 86, 0.95));
+  border-color: rgba(255, 179, 206, 0.5);
+}
+
+/* RIGHT PANEL */
+.hud-right {
+  position: absolute;
+  top: 70px;
+  right: 14px;
+  width: 236px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.res-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.res-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.meter-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  transition: width 0.18s ease;
+}
+
+.meter-fill.energy {
+  background: linear-gradient(90deg, #ffca3a, #ffe98a);
+}
+
+.meter-fill.ink {
+  background: linear-gradient(90deg, #d95382, #f28cb1);
+}
+
+.meter-fill.crystal {
+  background: linear-gradient(90deg, #2aa3e8, #7be7ff);
+}
+
+.meter-fill.resist {
+  background: linear-gradient(90deg, #8b68d6, #c6aef5);
+}
+
+.sub-divider {
+  height: 1px;
+  background: rgba(169, 199, 178, 0.18);
+  margin: 2px 0;
+}
+
+.balance-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.beam-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.contam-box {
+  background: rgba(8, 22, 16, 0.75);
+  border: 1px solid rgba(169, 199, 178, 0.18);
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+
+.contam-box.alert {
+  border-color: var(--lavender);
+  background: rgba(54, 24, 72, 0.82);
+  color: #ebd6ff;
+}
+
+/* BOTTOM BAR */
+.hud-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  padding: 10px 18px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.b-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.b-stat.right {
+  text-align: right;
+}
+
+.b-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.b-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.timer-val {
+  font-size: 17px;
+  color: var(--sun-gold);
+}
+
+.timer-val.urgent {
+  color: var(--danger);
+}
+
+/* ==================== WIN / VICTORY / GAME OVER ==================== */
+.stack-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.stars-display {
+  font-size: 38px;
+  letter-spacing: 8px;
+  color: var(--sun-gold);
+  margin: 10px 0 14px;
+  text-shadow: 0 0 20px rgba(255, 218, 125, 0.5);
+}
+
+.score-breakdown {
+  background: rgba(8, 22, 16, 0.72);
+  border: 1px solid rgba(169, 199, 178, 0.2);
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.score-row.total {
+  border-top: 1px solid rgba(169, 199, 178, 0.22);
+  padding-top: 7px;
+  margin-top: 3px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--sun-gold);
+}
+
+.modal-cta-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.victory-glow {
+  border-color: rgba(255, 218, 125, 0.6);
+  box-shadow: 0 0 60px rgba(255, 218, 125, 0.25);
+}
+
+.victory-copy,
+.gameover-reason {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+.danger-modal {
+  border-color: rgba(255, 98, 98, 0.45);
+}
+
+@media (max-width: 980px) {
+  .hud-left,
+  .hud-right {
+    width: 192px;
+  }
+  .tutorial-body {
+    grid-template-columns: 1fr;
+  }
+}
