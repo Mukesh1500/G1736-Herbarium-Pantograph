@@ -2248,3 +2248,530 @@ class GameManager {
             <li><strong>Pantograph Energy:</strong> Powers scale/angle adjustments &amp; beam stabilizer pulses. Recharges gently in clear air.</li>
             <li><strong>Floral Ink:</strong> Spent when stamping wall points (costs more during spore contamination!).</li>
             <li><strong>Crystal Stability &amp; Spore Resistance:</strong> Keep crystals centered and avoid reckless tracing in spore clouds.</li>
+            <li>Click glowing <strong>Conservatory Ampoules</strong> on the workbench to replenish resources!</li>
+          </ul>`
+      },
+      {
+        tab: "6. Spores",
+        html: `<h3>Chapter 6: Spore Contamination</h3>
+          <p>Periodic spore waves drift through the glasshouse.</p>
+          <ul>
+            <li>When the HUD flashes <strong>SPORE WARNING</strong> or <strong>HIGH CONTAMINATION</strong>, tracing accuracy drops and ink drains faster.</li>
+            <li>Use spore peaks to rebalance your crystal or collect ampoules, then trace cleanly when <strong>SAFE AIRFLOW</strong> returns!</li>
+          </ul>`,
+        demo: "spores"
+      },
+      {
+        tab: "7. Win & Lose",
+        html: `<h3>Chapter 7: Winning and Losing</h3>
+          <ul>
+            <li><strong>Win:</strong> Bloom every Botanical Wall in the wing with high tracing accuracy while keeping crystals intact.</li>
+            <li><strong>Lose:</strong> A crystal falls off its beam, Floral Ink or Resistance runs dry, or a storm timer expires.</li>
+            <li><strong>Instant Retry:</strong> Press <code>R</code> at any time to restart cleanly.</li>
+          </ul>`
+      },
+      {
+        tab: "8. Controls",
+        html: `<h3>Chapter 8: Complete Controls</h3>
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>←</kbd><kbd>→</kbd> <span>Move stylus horizontally</span></div>
+            <div class="ctrl-item"><kbd>↑</kbd><kbd>↓</kbd> <span>Move stylus vertically</span></div>
+            <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> <span>Adjust pantograph angle</span></div>
+            <div class="ctrl-item"><kbd>W</kbd><kbd>S</kbd> <span>Change enlargement scale</span></div>
+            <div class="ctrl-item"><kbd>SPACE</kbd> <span>Confirm / trace point</span></div>
+            <div class="ctrl-item"><kbd>Q</kbd> <span>Switch reference point</span></div>
+            <div class="ctrl-item"><kbd>E</kbd> <span>Stabilize beam / collect vial</span></div>
+            <div class="ctrl-item"><kbd>TAB</kbd> <span>Switch pantograph station</span></div>
+            <div class="ctrl-item"><kbd>Click</kbd> <span>Select stations &amp; pickups</span></div>
+            <div class="ctrl-item"><kbd>Drag</kbd> <span>Move stylus &amp; balance beam</span></div>
+            <div class="ctrl-item"><kbd>R</kbd> <span>Restart current level</span></div>
+            <div class="ctrl-item"><kbd>P</kbd>/<kbd>ESC</kbd> <span>Pause / Main menu</span></div>
+          </div>`
+      }
+    ];
+  }
+
+  setTutorialChapter(idx) {
+    const chapters = this._getTutorialChapters();
+    this.tutorialChapter = clamp(idx, 0, chapters.length - 1);
+    const ch = chapters[this.tutorialChapter];
+
+    document.getElementById("tutorial-content").innerHTML = ch.html;
+    document.querySelectorAll(".tut-tab").forEach((el, i) => el.classList.toggle("active", i === this.tutorialChapter));
+    document.querySelectorAll(".tut-dot").forEach((el, i) => el.classList.toggle("active", i === this.tutorialChapter));
+    document.getElementById("btn-tut-prev").disabled = this.tutorialChapter === 0;
+    document.getElementById("btn-tut-next").style.display = this.tutorialChapter === chapters.length - 1 ? "none" : "inline-flex";
+
+    const ctrl = document.getElementById("tutorial-demo-controls");
+    ctrl.innerHTML = "";
+    if (ch.demo === "pantograph") {
+      ctrl.innerHTML = `<label style="font-size:12px;">Scale: <strong id="tut-scale-lbl">${this.tutScale.toFixed(1)}x</strong>
+        <input type="range" id="tut-scale-rng" min="14" max="28" value="${Math.round(this.tutScale * 10)}" /></label>`;
+      document.getElementById("tut-scale-rng").oninput = (e) => {
+        this.tutScale = Number(e.target.value) / 10;
+        document.getElementById("tut-scale-lbl").textContent = `${this.tutScale.toFixed(1)}x`;
+      };
+    } else if (ch.demo === "tracing") {
+      ctrl.innerHTML = `
+        <button class="btn btn-sm btn-primary" id="tut-trace-btn">✒ Trace Next Point</button>
+        <button class="btn btn-sm btn-secondary" id="tut-trace-rst">↻ Reset</button>`;
+      document.getElementById("tut-trace-btn").onclick = () => {
+        const next = this.tutTraced.findIndex((v) => !v);
+        if (next >= 0) {
+          this.tutTraced[next] = true;
+          this.audio.playTracePoint(true);
+        }
+      };
+      document.getElementById("tut-trace-rst").onclick = () => {
+        this.tutTraced = [false, false, false, false];
+      };
+    } else if (ch.demo === "crystal") {
+      ctrl.innerHTML = `
+        <button class="btn btn-sm btn-secondary" id="tut-beam-l">⟲ Tilt Left</button>
+        <button class="btn btn-sm btn-primary" id="tut-beam-c">⚖ Center</button>
+        <button class="btn btn-sm btn-secondary" id="tut-beam-r">Tilt Right ⟳</button>`;
+      document.getElementById("tut-beam-l").onclick = () => (this.tutBeamAngle = clamp(this.tutBeamAngle - 0.12, -0.35, 0.35));
+      document.getElementById("tut-beam-c").onclick = () => {
+        this.tutBeamAngle = 0;
+        this.tutCrystalVel = 0;
+      };
+      document.getElementById("tut-beam-r").onclick = () => (this.tutBeamAngle = clamp(this.tutBeamAngle + 0.12, -0.35, 0.35));
+    }
+  }
+
+  _drawTutorialDemo(dt) {
+    const canvas = document.getElementById("tutorial-demo-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.fillStyle = "#123426";
+    ctx.fillRect(0, 0, w, h);
+
+    const ch = this._getTutorialChapters()[this.tutorialChapter];
+    const mode = ch.demo || "pantograph";
+
+    if (mode === "crystal") {
+      this.tutCrystalVel += 220 * Math.sin(this.tutBeamAngle) * dt;
+      this.tutCrystalVel *= Math.pow(0.3, dt);
+      this.tutCrystalPos = clamp(this.tutCrystalPos + this.tutCrystalVel * dt, -90, 90);
+
+      ctx.save();
+      ctx.translate(w * 0.5, 190);
+      ctx.rotate(this.tutBeamAngle);
+      ctx.fillStyle = "rgba(76, 201, 131, 0.3)";
+      ctx.fillRect(-35, -8, 70, 14);
+      ctx.fillStyle = "#7a4e30";
+      ctx.fillRect(-100, -5, 200, 10);
+      ctx.fillStyle = Math.abs(this.tutCrystalPos) > 60 ? "#ff6262" : "#68e1fd";
+      ctx.beginPath();
+      ctx.moveTo(this.tutCrystalPos, -32);
+      ctx.lineTo(this.tutCrystalPos + 10, -16);
+      ctx.lineTo(this.tutCrystalPos, -4);
+      ctx.lineTo(this.tutCrystalPos - 10, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (mode === "spores") {
+      const wave = Math.sin(this.globalTime * 1.4) * 0.5 + 0.5;
+      ctx.fillStyle = wave > 0.55 ? "#b597e8" : "#6be39f";
+      ctx.font = "700 13px Consolas, monospace";
+      ctx.fillText(wave > 0.55 ? "SPORE WAVE ACTIVE — WAIT!" : "SAFE AIRFLOW — TRACE NOW!", 22, 32);
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 52 + this.globalTime * (40 + wave * 80)) % (w + 40)) - 20;
+        const sy = 70 + ((i * 37) % 190);
+        ctx.fillStyle = `rgba(181, 151, 232, ${0.25 + wave * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3 + wave * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+
+    // Pantograph / Tracing demo
+    const mx = 100;
+    const my = 175;
+    const wx = 305;
+    const wy = 150;
+    const sc = mode === "tracing" ? 2.0 : this.tutScale;
+
+    // Mini card
+    ctx.fillStyle = "#f2ead6";
+    ctx.fillRect(mx - 42, my - 42, 84, 84);
+    // Wall
+    ctx.fillStyle = "#f5efe0";
+    ctx.fillRect(wx - 90, wy - 95, 180, 190);
+
+    const pts = [
+      { x: 0, y: -22 },
+      { x: 20, y: 0 },
+      { x: 0, y: 22 },
+      { x: -20, y: 0 }
+    ];
+
+    // Draw mini flower & enlarged flower
+    pts.forEach((p, idx) => {
+      ctx.fillStyle = mode === "tracing" && this.tutTraced[idx] ? "#2e9c64" : "#f27da4";
+      ctx.beginPath();
+      ctx.arc(mx + p.x, my + p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(wx + p.x * sc, wy + p.y * sc, 4 * sc * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Brass arm linking mini -> wall
+    const animIdx = Math.floor(this.globalTime * 1.3) % 4;
+    const ap = pts[animIdx];
+    PantographArm.drawBar(ctx, 40, 240, mx + ap.x, my + ap.y, 4);
+    PantographArm.drawBar(ctx, mx + ap.x, my + ap.y, wx + ap.x * sc, wy + ap.y * sc, 4);
+  }
+
+  /* ==================== LEVEL LIFECYCLE ==================== */
+  startLevel(levelNum) {
+    this.audio.init();
+    this.currentLevelNum = levelNum;
+    const cfg = this.levelManager.getLevel(levelNum);
+    this.currentLevelCfg = cfg;
+
+    this.stations = [];
+    this.beams = [];
+    cfg.stations.forEach((scfg) => {
+      const bp = new Blueprint(scfg.blueprint);
+      const panto = new Pantograph(scfg.pantograph, bp);
+      const tracer = new BlueprintTracer(panto, bp);
+      const wall = new DrawingWall(panto, bp, tracer, cfg.stations.length === 3 ? 210 : 240, 225);
+      let beam = null;
+      if (scfg.beam) {
+        beam = new BalanceBeam(scfg.beam);
+        this.beams.push(beam);
+      }
+      this.stations.push({ id: scfg.id, blueprint: bp, pantograph: panto, tracer, wall, beam });
+    });
+
+    this.resources = new ResourceManager(cfg.resources);
+    this.spores = new SporeSystem(cfg.spores);
+    this.activeStationIdx = 0;
+    this.elapsedTime = 0;
+    this.liveScore = 0;
+
+    this.hud.setupLevel(cfg);
+    this.hud.update();
+    this.showScreen("playing");
+  }
+
+  restartLevel() {
+    this.startLevel(this.currentLevelNum);
+  }
+
+  returnToMenu() {
+    this._refreshMenuSummary();
+    this.showScreen("menu");
+  }
+
+  togglePause() {
+    if (this.state === "playing") this.showScreen("paused");
+    else if (this.state === "paused") this.showScreen("playing");
+  }
+
+  getActiveStation() {
+    return this.stations[this.activeStationIdx] || this.stations[0] || null;
+  }
+
+  getActiveBeam() {
+    const st = this.getActiveStation();
+    if (st && st.beam) return st.beam;
+    return this.beams[0] || null;
+  }
+
+  getOverallAccuracy() {
+    if (!this.stations.length) return 1;
+    const sum = this.stations.reduce((acc, s) => acc + s.tracer.getAverageAccuracy(), 0);
+    return sum / this.stations.length;
+  }
+
+  adjustActiveScale(delta) {
+    const st = this.getActiveStation();
+    if (!st) return;
+    st.pantograph.adjustScale(delta);
+    this.resources.consumeAdjustment();
+    this.audio.playMechanicalAdjust();
+  }
+
+  adjustActiveAngle(delta) {
+    const st = this.getActiveStation();
+    if (!st) return;
+    st.pantograph.adjustAngle(delta);
+    this.resources.consumeAdjustment();
+    this.audio.playMechanicalAdjust();
+  }
+
+  tiltActiveBeam(deltaRad) {
+    const b = this.getActiveBeam();
+    if (!b) return;
+    b.tilt(deltaRad);
+    this.audio.playCrystalMove();
+  }
+
+  cycleRefPoint() {
+    const st = this.getActiveStation();
+    if (!st) return;
+    st.tracer.selectNextPoint();
+    this.audio.playClick();
+  }
+
+  interactMechanism() {
+    // 1. Collect pickup if available
+    const picked = this.resources.collectFirstAvailable();
+    if (picked) {
+      this.audio.playResourceCollect();
+    }
+    // 2. Stabilize beams using small amount of Pantograph Energy
+    if (this.resources.energy >= 4) {
+      this.resources.energy = clamp(this.resources.energy - 3.5, 0, 100);
+      this.beams.forEach((b) => b.stabilizePulse());
+      this.audio.playCrystalMove();
+    }
+  }
+
+  traceCurrentPoint() {
+    const st = this.getActiveStation();
+    if (!st || st.tracer.completed) return;
+
+    if (this.resources.ink <= 0) {
+      this._triggerGameOver("Floral Ink exhausted before completing the botanical blueprint.");
+      return;
+    }
+
+    const res = st.tracer.attemptTrace(this.spores.intensity);
+    if (!res.success) {
+      this.audio.playSporeContamination();
+      return;
+    }
+
+    this.resources.consumeTrace(this.spores.intensity);
+    this.audio.playTracePoint(res.accuracy >= 0.72);
+    this.liveScore += Math.round(120 * res.accuracy);
+
+    if (this.spores.intensity >= 0.55) {
+      this.audio.playSporeContamination();
+    }
+
+    if (res.completedNow) {
+      this.audio.playBlueprintComplete();
+      // Auto-select next incomplete station if multi-wall
+      const nextIdx = this.stations.findIndex((s) => !s.tracer.completed);
+      if (nextIdx >= 0) {
+        this.activeStationIdx = nextIdx;
+      } else {
+        this._triggerLevelWin();
+      }
+    }
+  }
+
+  _handleKeyDown(code) {
+    if (code === "Escape") {
+      if (this.state === "playing" || this.state === "paused") this.returnToMenu();
+      else if (["levels", "tutorial", "settings", "credits"].includes(this.state)) {
+        this.showScreen(this.returnScreen === "paused" ? "paused" : "menu");
+      }
+      return;
+    }
+    if (code === "KeyP" && (this.state === "playing" || this.state === "paused")) {
+      this.togglePause();
+      return;
+    }
+    if (this.state !== "playing") return;
+
+    if (code === "KeyR") this.restartLevel();
+    else if (code === "Space") this.traceCurrentPoint();
+    else if (code === "KeyQ") this.cycleRefPoint();
+    else if (code === "KeyE") this.interactMechanism();
+    else if (code === "KeyW") this.adjustActiveScale(0.1);
+    else if (code === "KeyS") this.adjustActiveScale(-0.1);
+    else if (code === "KeyA") this.adjustActiveAngle(-2);
+    else if (code === "KeyD") this.adjustActiveAngle(2);
+    else if (code === "Tab" && this.stations.length > 1) {
+      this.activeStationIdx = (this.activeStationIdx + 1) % this.stations.length;
+      this.audio.playClick();
+    }
+  }
+
+  _triggerLevelWin() {
+    this.audio.playLevelComplete();
+    const avgAcc = this.getOverallAccuracy();
+    const accBonus = Math.round(avgAcc * 800);
+    const resBonus = Math.round((this.resources.energy + this.resources.ink + this.resources.contaminationResist) * 4);
+    const stabBonus = Math.round(this.resources.crystalStability * 6);
+    const timeBonus = Math.max(0, Math.round((180 - this.elapsedTime) * 5));
+    const finalScore = this.liveScore + accBonus + resBonus + stabBonus + timeBonus;
+
+    let stars = 1;
+    if (avgAcc >= 0.8 && this.resources.crystalStability >= 55) stars = 2;
+    if (avgAcc >= 0.88 && this.resources.crystalStability >= 72 && this.resources.ink >= 20) stars = 3;
+
+    this.levelManager.recordCompletion(this.currentLevelNum, stars, finalScore, this.elapsedTime);
+
+    if (this.currentLevelNum === 10) {
+      document.getElementById("victory-stars").textContent = `${this._totalStars()} / 30 ★`;
+      document.getElementById("victory-summary").innerHTML = `
+        <div class="score-row"><span>All Botanical Wings</span><span class="mono">10 / 10 BLOOMED</span></div>
+        <div class="score-row"><span>Final Accuracy</span><span class="mono">${Math.round(avgAcc * 100)}%</span></div>
+        <div class="score-row total"><span>FINAL SCORE</span><span class="mono">${finalScore.toLocaleString()}</span></div>
+      `;
+      this.showScreen("victory");
+      return;
+    }
+
+    document.getElementById("win-sector-label").textContent = `WING ${String(this.currentLevelNum).padStart(2, "0")} RESTORED`;
+    document.getElementById("win-title").textContent = `${this.currentLevelCfg.name} COMPLETE`;
+    document.getElementById("win-stars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+    document.getElementById("win-breakdown").innerHTML = `
+      <div class="score-row"><span>Tracing Accuracy</span><span class="mono">${Math.round(avgAcc * 100)}% (+${accBonus})</span></div>
+      <div class="score-row"><span>Crystal Stability</span><span class="mono">${Math.round(this.resources.crystalStability)}% (+${stabBonus})</span></div>
+      <div class="score-row"><span>Resources Remaining</span><span class="mono">+${resBonus}</span></div>
+      <div class="score-row"><span>Completion Time</span><span class="mono">${this.elapsedTime.toFixed(1)}s (+${timeBonus})</span></div>
+      <div class="score-row total"><span>TOTAL SCORE</span><span class="mono">${finalScore.toLocaleString()}</span></div>
+    `;
+    this.showScreen("win");
+  }
+
+  _totalStars() {
+    return Object.values(this.levelManager.progress.results).reduce((a, r) => a + (r.stars || 0), 0);
+  }
+
+  _triggerGameOver(reason) {
+    this.audio.playGameOver();
+    document.getElementById("gameover-reason").textContent = reason;
+    this.showScreen("gameover");
+  }
+
+  _loop(ts) {
+    const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
+    this.lastTs = ts;
+    this.globalTime += dt;
+
+    this._update(dt);
+    this._render();
+    if (this.state === "tutorial") this._drawTutorialDemo(dt);
+
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _update(dt) {
+    this.environment.update(dt);
+
+    if (this.state !== "playing") return;
+
+    this.elapsedTime += dt;
+    this.spores.update(dt);
+
+    // Continuous stylus movement via Arrow keys
+    const st = this.getActiveStation();
+    if (st) {
+      const speed = 78;
+      let mx = 0;
+      let my = 0;
+      if (this.keys.has("ArrowLeft")) mx -= speed * dt;
+      if (this.keys.has("ArrowRight")) mx += speed * dt;
+      if (this.keys.has("ArrowUp")) my -= speed * dt;
+      if (this.keys.has("ArrowDown")) my += speed * dt;
+      if (mx !== 0 || my !== 0) {
+        st.pantograph.moveStylus(mx, my);
+        this.resources.consumeMovement(dt);
+        this.audio.playPantographMove();
+      }
+    }
+
+    // Update walls & beams
+    for (const s of this.stations) {
+      s.wall.update(dt);
+    }
+
+    let stabSum = 0;
+    for (let i = 0; i < this.beams.length; i++) {
+      const b = this.beams[i];
+      const isAct = b === this.getActiveBeam();
+      b.update(dt, isAct, this.spores.intensity);
+      stabSum += b.getStabilityPct();
+      if (b.isWarning()) this.audio.playCrystalWarning();
+      if (b.crystal.shattered) {
+        this._triggerGameOver("A fragile crystal slid off its balance beam and shattered!");
+        return;
+      }
+    }
+
+    const avgStab = this.beams.length ? stabSum / this.beams.length : 100;
+    this.resources.update(dt, this.spores.intensity, avgStab, false);
+
+    if (this.resources.contaminationResist <= 0) {
+      this._triggerGameOver("Spore contamination overwhelmed the conservatory workstation!");
+      return;
+    }
+    if (this.resources.ink <= 0 && this.stations.some((s) => !s.tracer.completed)) {
+      this._triggerGameOver("Floral Ink was completely exhausted before finishing all blueprints.");
+      return;
+    }
+    if (this.currentLevelCfg.timeLimit > 0 && this.elapsedTime >= this.currentLevelCfg.timeLimit) {
+      this._triggerGameOver("Conservatory restoration timer expired!");
+      return;
+    }
+
+    this.hud.update();
+  }
+
+  _render() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    ctx.save();
+    ctx.translate(this.viewTransform.offsetX, this.viewTransform.offsetY);
+    ctx.scale(this.viewTransform.scale, this.viewTransform.scale);
+
+    const inPlay = ["playing", "paused", "win", "victory", "gameover"].includes(this.state) && this.currentLevelCfg;
+    const palette = inPlay ? this.currentLevelCfg.palette : {};
+
+    this.environment.draw(ctx, palette, this.state === "victory");
+
+    if (inPlay) {
+      // Botanical drawing walls & miniature specimen cards
+      this.stations.forEach((s, idx) => {
+        s.wall.drawWallSurface(ctx, idx === this.activeStationIdx, this.spores.intensity);
+        s.wall.drawMiniatureCard(ctx, idx === this.activeStationIdx);
+      });
+
+      // Pantograph linkages
+      this.stations.forEach((s, idx) => {
+        s.pantograph.draw(ctx, idx === this.activeStationIdx);
+      });
+
+      // Balance beams & crystal payloads
+      const activeBeam = this.getActiveBeam();
+      this.beams.forEach((b) => b.draw(ctx, b === activeBeam));
+
+      // Collectible resource ampoules
+      this.resources.drawPickups(ctx, this.globalTime);
+
+      // Spore drift layer
+      this.spores.draw(ctx);
+    } else {
+      // Animated conservatory menu backdrop spores & centerpiece
+      this.spores.enabled = true;
+      this.spores.baseIntensity = 0.12;
+      this.spores.update(0.016);
+      this.spores.draw(ctx);
+    }
+
+    ctx.restore();
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  window.HerbariumGame = new GameManager();
+});
